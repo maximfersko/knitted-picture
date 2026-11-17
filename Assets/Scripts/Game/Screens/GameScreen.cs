@@ -36,7 +36,7 @@ namespace KnittedPicture.Game
         private const float StepInterval = 0.065f;
 
         /// <summary>Полёт нитки от клубка к петле.</summary>
-        private const float BeadFlight = 0.26f;
+        private const float BeadFlight = 0.15f;
 
         /// <summary>Во сколько раз быстрее вяжет станок в «Разгоне».</summary>
         private const float RushSpeed = 2f;

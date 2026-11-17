@@ -37,6 +37,7 @@ namespace KnittedPicture.Game
             _issuedFlights = 0;
             _completedThrough = 0;
             _flightCompletions.Clear();
+            _workingSpools.Clear();
             if (_fx != null)
             {
                 _fx.gameObject.SetActive(false);
@@ -185,6 +186,7 @@ namespace KnittedPicture.Game
             }
 
             var free = _game.FreeSlots;
+            if (free > 0 && _loomFullTip) { HideTip(); }
             UpdateLinkReadiness();
             _loomLabel.text = free == 1 && _slotFrames.Length > 1 ? L.T("Осталось 1 место!") : free == 0 ? L.T("Мест нет") : string.Empty;
             _loomLabel.color = free <= 1 ? Palette.Danger : Palette.Ink2;
@@ -537,6 +539,14 @@ namespace KnittedPicture.Game
                     available, type == BoosterType.Scissors && _scissors, free);
             }
         }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || KNITTED_QA
+        internal void RefreshManualTestSupplies()
+        {
+            _coins.text = App.Progress.Coins.ToString();
+            RefreshBoosters();
+        }
+#endif
 
         private void RefreshTimer()
         {

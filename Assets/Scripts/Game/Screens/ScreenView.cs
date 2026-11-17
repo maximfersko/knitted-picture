@@ -7,13 +7,16 @@ namespace KnittedPicture.Game
     /// <summary>Экран: строит себя в колонке App.Frame и уничтожается при переходе.</summary>
     public abstract class ScreenView
     {
-        protected ScreenView(App app, string name)
+        protected ScreenView(App app, string name, bool menu = false)
         {
             App = app;
+            UsesMenuStyle = menu;
             Root = Ui.Layer(Ui.Stretch(Ui.Node(app.Frame, name)), true);
         }
 
         public RectTransform Root { get; }
+
+        internal bool UsesMenuStyle { get; }
 
         protected App App { get; }
 
@@ -81,6 +84,12 @@ namespace KnittedPicture.Game
         /// </summary>
         public void Enter(int slide = 0, bool hadBar = false)
         {
+            if (UsesMenuStyle)
+            {
+                Tweens.Fade(Ui.Group(Root), 0f, 1f, 0.16f);
+                return;
+            }
+
             // Между вкладками — как перелистывание страниц: экран целиком въезжает сбоку, старый уезжает в другую
             // сторону. Двигается только корень экрана (у него свой Canvas): содержимое не пересобирается каждый кадр,
             // прозрачность не меняется — плавно даже на слабых телефонах. Панель вкладок общая: она едет навстречу
@@ -176,6 +185,12 @@ namespace KnittedPicture.Game
             var from = group.alpha;
             Tweens.Kill(Root);
             Tweens.Kill(group);
+            if (UsesMenuStyle)
+            {
+                Tweens.Fade(group, from, 0f, 0.14f, Dispose);
+                return;
+            }
+
             if (slide != 0 && !Tweens.Calm)
             {
                 // Перелистывание: уезжает целиком (см. Enter), панель вкладок стоит, потом экран уничтожается.
@@ -212,13 +227,14 @@ namespace KnittedPicture.Game
         private readonly CanvasGroup _group;
         private float _cursor;
 
-        protected Popup(App app, bool bottomSheet = false)
+        protected Popup(App app, bool bottomSheet = false, bool menu = false)
         {
             App = app;
+            IsMenu = menu;
             _bottomSheet = bottomSheet;
             Root = Ui.Stretch(Ui.Node(app.PopupLayer, GetType().Name));
             _group = Root.gameObject.AddComponent<CanvasGroup>();
-            var dim = Ui.Image(Root, "Dim", null, Palette.Dim, true);
+            var dim = Ui.Image(Root, "Dim", null, menu ? MenuStyle.Dim : Palette.Dim, true);
             Ui.Stretch(dim.rectTransform);
             var dimTap = dim.gameObject.AddComponent<Tap>();
             dimTap.ClickSound = false;
@@ -231,24 +247,28 @@ namespace KnittedPicture.Game
                 }
             });
 
-            CardWidth = bottomSheet ? Mathf.Min(app.CanvasWidth, Mathf.Max(430f, app.Width)) : Mathf.Min(app.Width - 40f, app.Tablet ? 400f : 340f);
+            CardWidth = bottomSheet
+                ? menu ? app.Width : Mathf.Min(app.CanvasWidth, Mathf.Max(430f, app.Width))
+                : Mathf.Min(app.Width - 40f, app.Tablet ? 400f : 340f);
             Card = Ui.Node(Root, "Card");
             // Радиус окна и шторки 30: крестик (44) и «назад» стоят в углу с отступом 8, их радиус 22, 22 + 8 = 30, углы концентричны.
-            var face = Ui.Box(Card, "Face", 30, Palette.Card, true);
+            var face = Ui.Box(Card, "Face", menu ? 20 : 30, menu ? MenuStyle.Paper : Palette.Card, true);
             Ui.Stretch(face.rectTransform);
+            var safeCenterX = menu ? app.Frame.anchoredPosition.x + app.Width / 2f - app.CanvasWidth / 2f : 0f;
             if (bottomSheet)
             {
                 Card.anchorMin = new Vector2(0.5f, 0f);
                 Card.anchorMax = new Vector2(0.5f, 0f);
                 Card.pivot = new Vector2(0.5f, 0f);
-                Card.anchoredPosition = new Vector2(0, -30f);
+                Card.anchoredPosition = new Vector2(safeCenterX, -30f);
             }
             else
             {
                 Card.anchorMin = new Vector2(0.5f, 0.5f);
                 Card.anchorMax = new Vector2(0.5f, 0.5f);
                 Card.pivot = new Vector2(0.5f, 0.5f);
-                Card.anchoredPosition = Vector2.zero;
+                var safeCenterY = menu ? app.BottomInset + (app.Height - Root.rect.height) / 2f : 0f;
+                Card.anchoredPosition = new Vector2(safeCenterX, safeCenterY);
             }
 
             _cursor = 28f;
@@ -265,7 +285,12 @@ namespace KnittedPicture.Game
         /// </summary>
         public void Enter()
         {
-            Tweens.Fade(_group, 0f, 1f, 0.2f);
+            Tweens.Fade(_group, 0f, 1f, IsMenu ? 0.16f : 0.2f);
+            if (IsMenu)
+            {
+                return;
+            }
+
             if (Tweens.Calm)
             {
                 // «Меньше движения»: окно просто проявляется.
@@ -302,6 +327,8 @@ namespace KnittedPicture.Game
 
         protected App App { get; }
 
+        protected bool IsMenu { get; }
+
         protected RectTransform Card { get; }
 
         protected float CardWidth { get; }
@@ -329,6 +356,11 @@ namespace KnittedPicture.Game
         /// </summary>
         public void Dismiss()
         {
+            if (!IsOpen)
+            {
+                return;
+            }
+
             var back = Back;
             Close();
             back?.Invoke();
@@ -357,7 +389,7 @@ namespace KnittedPicture.Game
             Tweens.Kill(_group);
 
             // Уход с замедлением (OutCubic): на выходе окно сразу реагирует на касание, а не разгоняется из покоя.
-            if (Tweens.Calm)
+            if (IsMenu || Tweens.Calm)
             {
                 // Только гаснет.
             }
@@ -389,12 +421,25 @@ namespace KnittedPicture.Game
         protected void Finish(float bottomPadding = 24f)
         {
             var extra = _bottomSheet ? 30f + App.BottomInset : 0f;
-            Card.sizeDelta = new Vector2(CardWidth, _cursor + bottomPadding + extra);
+            var height = _cursor + bottomPadding + extra;
+            Card.sizeDelta = new Vector2(CardWidth, height);
+            var closeParent = Card;
+            if (IsMenu && !_bottomSheet && height > App.Height - 16f)
+            {
+                // Высокие карточки мотков и работ целиком доступны в прокрутке на коротком экране.
+                var x = App.Frame.anchoredPosition.x + (App.Width - CardWidth) / 2f;
+                var y = Root.rect.height - App.BottomInset - App.Height + 8f;
+                var content = Ui.Scroll(Root, x, y, CardWidth, Mathf.Max(1f, App.Height - 16f));
+                content.sizeDelta = new Vector2(CardWidth, height);
+                Card.SetParent(content, false);
+                Ui.Place(Card, 0f, 0f, CardWidth, height);
+                closeParent = (RectTransform)content.parent;
+            }
 
             // Закрыть можно не только тапом мимо окна: крестик 44 pt / 48 dp в углу (отступ 8), как принято на iOS и Android.
             if (Closable)
             {
-                Ui.RoundButton(Card, Icon.Close, CardWidth - 44f - 8f, 8f, 44f, true).OnClick(Dismiss);
+                Ui.RoundButton(closeParent, Icon.Close, CardWidth - 44f - 8f, 8f, 44f, true, menu: IsMenu).OnClick(Dismiss);
             }
         }
 
@@ -402,7 +447,8 @@ namespace KnittedPicture.Game
         /// Сколько высоты осталось под прокручиваемый список, чтобы окно целиком влезло в экран: от уже занятого
         /// (Cursor) и того, что будет ниже списка (footer — кнопки и отступы), с зазором сверху. Не меньше 140.
         /// </summary>
-        protected float RoomFor(float footer, float max = float.MaxValue) => Mathf.Clamp(App.Height - 28f - Cursor - footer, 140f, max);
+        protected float RoomFor(float footer, float max = float.MaxValue) =>
+            Mathf.Clamp(App.Height - 28f - Cursor - footer, IsMenu ? 64f : 140f, max);
 
         /// <summary>
         /// Построить элемент списка номер index: первые immediate — сразу, остальные по PerFrame за кадр следом.
@@ -441,7 +487,7 @@ namespace KnittedPicture.Game
             // с обеих сторон (симметрично, чтобы текст остался по центру) и ужимаем шрифт, если не влезает.
             var nearClose = Closable && _cursor < 54f;
             var side = nearClose ? 58f : 24f;
-            var label = Ui.Label(Card, text, size, Palette.Ink, side, _cursor, CardWidth - 2f * side, size + 10);
+            var label = Ui.Label(Card, text, size, IsMenu ? MenuStyle.Ink : Palette.Ink, side, _cursor, CardWidth - 2f * side, size + 10);
             if (nearClose)
             {
                 Ui.Fit(label, Mathf.RoundToInt(size * 0.7f));
@@ -458,7 +504,7 @@ namespace KnittedPicture.Game
         protected UnityEngine.UI.Text AddText(string text, float size = 16f, float lines = 2f)
         {
             var height = size * 1.3f * lines;
-            var label = Ui.Label(Card, text, size, Palette.Ink2, 24, _cursor, Inner, height);
+            var label = Ui.Label(Card, text, size, IsMenu ? MenuStyle.Quiet : Palette.Ink2, 24, _cursor, Inner, height);
             var measured = label.preferredHeight;
             if (measured > height)
             {
@@ -484,7 +530,22 @@ namespace KnittedPicture.Game
 
         protected Tap AddPrimary(string text, float height = 60f)
         {
-            var tap = Ui.Button(Card, text, 24, _cursor, Inner, height, Palette.Primary, Palette.PrimaryShadow, Color.white, 20);
+            var tap = Ui.Button(Card, text, 24, _cursor, Inner, height,
+                IsMenu ? MenuStyle.Accent : Palette.Primary, IsMenu ? MenuStyle.AccentShadow : Palette.PrimaryShadow,
+                Color.white, IsMenu ? 8 : 20);
+            _cursor += height + 16f;
+            return tap;
+        }
+
+        /// <summary>Матовое главное действие во внешнем окне, с прежним оформлением внутри уровня.</summary>
+        protected Tap AddMenuPrimary(string text, float height = 60f)
+        {
+            if (!IsMenu)
+            {
+                return AddPrimary(text, height);
+            }
+
+            var tap = MenuStyle.PrimaryButton(Card, text, 24, _cursor, Inner, height);
             _cursor += height + 16f;
             return tap;
         }
@@ -492,11 +553,14 @@ namespace KnittedPicture.Game
         protected Tap AddSecondary(string text, Icon? icon = null, float height = 54f)
         {
             // Как PairButton: плашка Surface на мягкой тени, без обводки.
-            var root = Ui.Card(Card, "Secondary", 24, _cursor, Inner, height, 20, Palette.Surface, Palette.CardShadow, 3f, true);
-            var label = Ui.Label(root, text, 17, Palette.Ink, icon != null ? 14 : 0, 0, Inner, height);
+            var root = IsMenu
+                ? Ui.Place(Ui.Box(Card, "Secondary", 8, MenuStyle.Surface, true).rectTransform, 24, _cursor, Inner, height)
+                : Ui.Card(Card, "Secondary", 24, _cursor, Inner, height, 20, Palette.Surface, Palette.CardShadow, 3f, true);
+            var ink = IsMenu ? MenuStyle.Ink : Palette.Ink;
+            var label = Ui.Label(root, text, 17, ink, icon != null ? 14 : 0, 0, Inner, height);
             if (icon != null)
             {
-                Ui.IconImage(root, icon.Value, Palette.Ink, Inner / 2f - label.preferredWidth / 2f - 6f, height / 2f, 20);
+                Ui.IconImage(root, icon.Value, ink, Inner / 2f - label.preferredWidth / 2f - 6f, height / 2f, 20);
             }
 
             _cursor += height + 12f;
@@ -519,15 +583,18 @@ namespace KnittedPicture.Game
 
         private Tap PairButton(float x, float w, float h, string text, Icon icon)
         {
-            var root = Ui.Card(Card, "Pair", x, _cursor, w, h, 18, Palette.Surface, Palette.CardShadow, 3f, true);
-            Ui.IconImage(root, icon, Palette.Ink, w / 2f, 22, 22);
-            Ui.Label(root, text, 14, Palette.Ink, 0, 34, w, 24);
+            var root = IsMenu
+                ? Ui.Place(Ui.Box(Card, "Pair", 8, MenuStyle.Surface, true).rectTransform, x, _cursor, w, h)
+                : Ui.Card(Card, "Pair", x, _cursor, w, h, 18, Palette.Surface, Palette.CardShadow, 3f, true);
+            var ink = IsMenu ? MenuStyle.Ink : Palette.Ink;
+            Ui.IconImage(root, icon, ink, w / 2f, 22, 22);
+            Ui.Label(root, text, 14, ink, 0, 34, w, 24);
             return root.gameObject.AddComponent<Tap>();
         }
 
         protected Tap AddLink(string text, Icon? icon = null)
         {
-            var tap = Ui.TextButton(Card, text, 24, _cursor, Inner, 44, Palette.Ink2, 15, icon);
+            var tap = Ui.TextButton(Card, text, 24, _cursor, Inner, 44, IsMenu ? MenuStyle.Accent : Palette.Ink2, 15, icon);
             _cursor += 48f;
             return tap;
         }

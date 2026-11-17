@@ -18,23 +18,19 @@ namespace KnittedPicture.Game
     /// (bottom navigation): 3 раздела, значок и подпись, активная вкладка выделена, ячейки не меньше 48 dp
     /// по высоте — палец попадает с первого раза. Вкладки — только переходы, не действия.
     /// Фон уходит под системную полоску жеста внизу экрана, а сами кнопки остаются в безопасной зоне.
-    /// Красная точка — в разделе ждёт награда.
+    /// Неподвижная метка с числом показывает, сколько наград ждёт в разделе.
     /// </summary>
     public static class TabBar
     {
         public const float Height = 64f;
 
-        /// <summary>Какая вкладка была активна на прошлой панели: метка переезжает оттуда.</summary>
-        private static MainTab? _last;
-
         public static void Create(App app, RectTransform root, float w, float h, MainTab active)
         {
             // Свой Canvas: при перелистывании панель стоит, пока экран под ней едет, — без пересборки экрана.
             var bar = Ui.Layer(Ui.Place(Ui.Node(root, "TabBar"), 0, h - Height, w, Height + app.BottomInset), true);
-            var back = Ui.Image(bar, "Back", null, Palette.Card, true);
+            var back = Ui.Image(bar, "Back", null, MenuStyle.Paper, true);
             Ui.Stretch(back.rectTransform);
-            var line = Ui.Image(bar, "Line", null, Palette.Line);
-            Ui.Place(line.rectTransform, 0, 0, w, 1.5f);
+            MenuStyle.Rule(bar, 0, 0, w);
 
             var progress = app.Progress;
             var albumBadge = CollectionsScreen.PendingCount(progress, CollectionsTab.Album) + CollectionsScreen.PendingCount(progress, CollectionsTab.Achievements);
@@ -43,7 +39,6 @@ namespace KnittedPicture.Game
             Item(app, bar, 0, cellW, MainTab.Album, active, L.T("Альбом"), albumBadge, () => app.ShowCollections(CollectionsTab.Album));
             Item(app, bar, 1, cellW, MainTab.Home, active, L.T("Главная"), 0, app.ShowHome);
             Item(app, bar, 2, cellW, MainTab.Yarn, active, L.T("Пряжа"), yarnBadge, () => app.ShowCollections(CollectionsTab.Yarn));
-            _last = active;
         }
 
         /// <summary>
@@ -76,34 +71,27 @@ namespace KnittedPicture.Game
         private static void Item(App app, RectTransform bar, int index, float cellW, MainTab tab, MainTab active, string title, int badge, System.Action open)
         {
             var on = tab == active;
-            var color = on ? Palette.Primary : Palette.Ink2;
+            var color = on ? MenuStyle.Ink : MenuStyle.Quiet;
             var cell = Ui.Image(bar, "Tab" + tab, null, Color.clear, true);
             Ui.Place(cell.rectTransform, index * cellW, 0, cellW, Height);
             var rt = cell.rectTransform;
             if (on)
             {
-                // Активная вкладка — мягкая «пилюля» под значком (как в Material 3 и iOS 26).
-                var pill = Ui.Box(rt, "Active", 15, Palette.WithAlpha(Palette.Primary, 0.12f));
-                Ui.PlaceCenter(pill.rectTransform, cellW / 2f, 22, 64, 30);
-
-                // Пришли с другой вкладки: метка переезжает от неё и замедляется к месту, без растяжения и отскока.
-                if (app.PendingSlide != 0 && _last != null && _last != tab && !Tweens.Calm)
-                {
-                    var from = ((int)_last.Value - index) * cellW;
-                    Tweens.Offset(pill.rectTransform, new Vector2(from, 0), Vector2.zero, 0.42f, Ease.OutCubic);
-                }
+                var marker = Ui.Box(rt, "Active", 1.5f, MenuStyle.Accent);
+                Ui.PlaceCenter(marker.rectTransform, cellW / 2f, 61f, 34f, 3f);
             }
 
-            // Объёмные значки: книга-альбом, домик, клубок. Неактивные приглушены серым, активный — в полном цвете
-            // (значок при переходе не прыгает: активную вкладку выдают цвет, жирная подпись и пилюля).
-            var art = tab == MainTab.Yarn ? Art2.YarnBall(Palette.Link) : tab == MainTab.Album ? Art2.AlbumBook : Art2.House;
-            var icon = Ui.Image(rt, "Icon", art, on ? Color.white : new Color(0.78f, 0.81f, 0.86f, 0.85f));
-            Ui.PlaceCenter(icon.rectTransform, cellW / 2f, 22, 28, 28);
-
-            Ui.Fit(Ui.Label(rt, title, 12, color, 2, 40, cellW - 4, 18, on), 10);
+            var glyph = tab == MainTab.Yarn ? MenuGlyph.Yarn : tab == MainTab.Album ? MenuGlyph.Album : MenuGlyph.Home;
+            var icon = Ui.Image(rt, "Icon", Art.MenuIcon(glyph), color);
+            Ui.PlaceCenter(icon.rectTransform, cellW / 2f, 22f, 24f, 24f);
+            Ui.Fit(Ui.Label(rt, title, 13f, color, 2f, 37f, cellW - 4f, 21f, on), 10);
             if (badge > 0)
             {
-                Ui.Badge(rt, cellW / 2f + 18f, 13, badge, app.PendingSlide == 0);
+                var count = badge.ToString();
+                var width = count.Length > 1 ? 24f : 18f;
+                var mark = Ui.Box(rt, "Badge", 9f, MenuStyle.Accent);
+                Ui.PlaceCenter(mark.rectTransform, cellW / 2f + 20f, 13f, width, 18f);
+                Ui.Fit(Ui.Label(mark.rectTransform, count, 11f, Color.white, 0f, 0f, width, 18f), 8);
             }
 
             var tap = cell.gameObject.AddComponent<Tap>();

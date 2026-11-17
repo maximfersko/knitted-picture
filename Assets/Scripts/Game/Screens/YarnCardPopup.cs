@@ -12,8 +12,8 @@ namespace KnittedPicture.Game
     /// </summary>
     public sealed class YarnCardPopup : Popup
     {
-        public YarnCardPopup(App app, int yarnId, System.Action changed)
-            : base(app)
+        public YarnCardPopup(App app, int yarnId, System.Action changed, bool menu = false)
+            : base(app, menu: menu)
         {
             var progress = app.Progress;
             var yarn = YarnCatalog.All[yarnId];
@@ -31,7 +31,7 @@ namespace KnittedPicture.Game
             Ui.PlaceCenter(back.rectTransform, CardWidth / 2f, cy, (ball + 28f) * 1.3f, (ball + 28f) * 1.3f);
             if (owned)
             {
-                YarnView.Aura(Card, yarn.Rarity, CardWidth / 2f, cy, ball);
+                YarnView.Aura(Card, yarn.Rarity, CardWidth / 2f, cy, ball, lite: IsMenu);
             }
 
             if (active)
@@ -43,12 +43,18 @@ namespace KnittedPicture.Game
                     var needle = Ui.Image(Card, "Needle", Art.KnittingNeedle, Color.white);
                     Ui.PlaceCenter(needle.rectTransform, CardWidth / 2f, cy - ball * 0.04f, ball * 0.12f, ball * 1.42f);
                     needle.rectTransform.localRotation = Quaternion.Euler(0, 0, angle);
-                    Tweens.Scale(needle.rectTransform, 0.6f, 1f, 0.35f, Ease.OutBack);
+                    if (!IsMenu)
+                    {
+                        Tweens.Scale(needle.rectTransform, 0.6f, 1f, 0.35f, Ease.OutBack);
+                    }
                 }
             }
 
-            var skein = YarnView.Create(Card, yarn, CardWidth / 2f, cy, ball, owned);
-            Tweens.Scale(skein, 0.6f, 1f, 0.35f, Ease.OutBack);
+            var skein = YarnView.Create(Card, yarn, CardWidth / 2f, cy, ball, owned, animate: !IsMenu);
+            if (!IsMenu)
+            {
+                Tweens.Scale(skein, 0.6f, 1f, 0.35f, Ease.OutBack);
+            }
 
             // Под мотком — воздух до названия; у мотка на спицах ещё тихая подпись об этом.
             Space(ball + 34f);
@@ -107,15 +113,18 @@ namespace KnittedPicture.Game
             if (owned)
             {
                 BeginSection("", false);
-                Ui.Label(_box!, L.F("Уровень {0} из {1}", level, YarnCatalog.MaxLevel), 14, Palette.Ink, 14, _boxY, 140, 22, true, TextAnchor.MiddleLeft);
+                Ui.Label(_box!, L.F("Уровень {0} из {1}", level, YarnCatalog.MaxLevel), 14, Palette.Ink, 14, _boxY,
+                    IsMenu ? Inner - 28f : 140f, 22, true, TextAnchor.MiddleLeft);
                 const float segW = 34f;
+                var levelSegmentsY = _boxY + (IsMenu ? 25f : 7f);
                 for (var i = 0; i < YarnCatalog.MaxLevel; i++)
                 {
                     var seg = Ui.Box(_box!, "Level", 4, i < level ? Palette.Primary : Palette.Inactive).rectTransform;
-                    Ui.Place(seg, Inner - 14 - YarnCatalog.MaxLevel * (segW + 4f) + 4f + i * (segW + 4f), _boxY + 7f, segW, 8);
+                    var x = IsMenu ? 14f + i * (segW + 4f) : Inner - 10f - (YarnCatalog.MaxLevel - i) * (segW + 4f);
+                    Ui.Place(seg, x, levelSegmentsY, segW, 8);
                 }
 
-                _boxY += 28f;
+                _boxY += IsMenu ? 41f : 28f;
 
                 // На максимальном уровне — путь к золотой версии: пять золотых делений.
                 var golden = progress.IsGolden(yarnId);
@@ -123,15 +132,17 @@ namespace KnittedPicture.Game
                 {
                     var gold = progress.GoldProgress(yarnId);
                     Ui.Label(_box!, golden ? L.T("Золотая версия") : L.F("К золоту {0} из {1}", gold, YarnCatalog.GoldenAfter), 13,
-                        golden ? Palette.CoinInk : Palette.Ink2, 14, _boxY, 160, 20, true, TextAnchor.MiddleLeft);
+                        golden ? Palette.CoinInk : Palette.Ink2, 14, _boxY, IsMenu ? Inner - 28f : 160f, 20, true, TextAnchor.MiddleLeft);
                     const float goldW = 18f;
+                    var goldSegmentsY = _boxY + (IsMenu ? 23f : 6f);
                     for (var i = 0; i < YarnCatalog.GoldenAfter; i++)
                     {
                         var seg = Ui.Box(_box!, "Gold", 4, i < gold ? Palette.Coin : Palette.Inactive).rectTransform;
-                        Ui.Place(seg, Inner - 14 - YarnCatalog.GoldenAfter * (goldW + 4f) + 4f + i * (goldW + 4f), _boxY + 6f, goldW, 8);
+                        var x = IsMenu ? 14f + i * (goldW + 4f) : Inner - 10f - (YarnCatalog.GoldenAfter - i) * (goldW + 4f);
+                        Ui.Place(seg, x, goldSegmentsY, goldW, 8);
                     }
 
-                    _boxY += 26f;
+                    _boxY += IsMenu ? 39f : 26f;
                 }
 
                 var next = level < YarnCatalog.MaxLevel
@@ -176,8 +187,8 @@ namespace KnittedPicture.Game
             }
 
             _boxTop = Cursor;
-            _box = Ui.Box(Card, "Section", 16, highlight ? Palette.PrimarySoft : Palette.Surface).rectTransform;
-            Ui.Outline(_box, 16, highlight ? Palette.Primary : Palette.Line, highlight ? 2f : 1.5f);
+            _box = Ui.Box(Card, "Section", 16, highlight ? Palette.PrimarySoft : IsMenu ? MenuStyle.Surface : Palette.Surface).rectTransform;
+            Ui.Outline(_box, 16, highlight ? Palette.Primary : IsMenu ? MenuStyle.Line : Palette.Line, highlight ? 2f : 1.5f);
             _boxY = 12f;
         }
 

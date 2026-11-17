@@ -238,6 +238,8 @@ namespace KnittedPicture.Game
         private bool _introBannerBusy;
         private RectTransform? _introBanner;
         private bool _tipFading;
+        private bool _loomFullTip;
+        private RectTransform? _tipTargetOutline;
         private RectTransform? _fadingTip;
         private bool _tensionTipPending;
         private bool _manualTensionPending;
@@ -252,6 +254,7 @@ namespace KnittedPicture.Game
                 return;
             }
             if (_game.Taps > 0) { _introTipPending = false; }
+            if (GameplayToastBusy) { return; }
             if (_introTipPending)
             {
                 _introTipDelay -= dt;
@@ -320,7 +323,7 @@ namespace KnittedPicture.Game
             {
                 return;
             }
-            if (IntroSlotBusy || _introTipPending || _scissors)
+            if (IntroSlotBusy || GameplayToastBusy || _introTipPending || _scissors)
             {
                 _manualTensionPending = true;
                 return;
@@ -343,7 +346,7 @@ namespace KnittedPicture.Game
         private void MaybeLoomFullTip()
         {
             if (_loomTipDone || _level.id > LoomFullTipMaxLevel || _run.Pattern || _ended || _finishing || _failShown || _scissors || IntroSlotBusy || _introTipPending ||
-                App.HasPopups || _game.Status != GameStatus.Playing || _game.FreeSlots != 0)
+                GameplayToastBusy || App.HasPopups || _game.Status != GameStatus.Playing || _game.FreeSlots != 0)
             {
                 return;
             }
@@ -357,7 +360,8 @@ namespace KnittedPicture.Game
 
             App.Save();
             ShowTip(L.T("Места кончились, а работы нет? Это затор. Бери клубки, которым сразу есть дело"), _loomBg, false);
-            _tipKeep = true;
+            _loomFullTip = _tip != null;
+            _tipKeep = _loomFullTip;
         }
 
         /// <summary>Совет о заторе показан (сейчас или раньше): проверка по сохранению больше не нужна.</summary>
@@ -401,11 +405,11 @@ namespace KnittedPicture.Game
                 (target, below) = TipTarget(tipText.ToLowerInvariant());
             }
 
-            // Станок — главное место в игре, его выноска не закрывает: про клубок поля она ложится под ним
-            // (поле прямо под станком), а общий совет — сверху, над картинкой.
+            // Правило остаётся у верхнего края картинки, а целевой клубок выделяется на поле.
             if (target != null && _fieldContent != null && target.IsChildOf(_fieldContent))
             {
-                below = true;
+                _tipTargetOutline = Outline(target, Palette.CoinShadow);
+                target = null;
             }
 
             var maxW = Mathf.Min(W - 2 * Pad, 320f);
@@ -481,10 +485,7 @@ namespace KnittedPicture.Game
             var group = root.gameObject.AddComponent<CanvasGroup>();
             group.blocksRaycasts = false;
             Tweens.Fade(group, 0f, 1f, 0.25f);
-            Tweens.Scale(root, 0.85f, 1f, 0.3f, Ease.OutBack);
-            var rest = root.anchoredPosition;
-            var lift = below ? -1f : 1f;
-            Tweens.Run(root, 1.8f, t => root.anchoredPosition = rest + new Vector2(0, lift * 3f * Ease.Bump(t)), null, null, 0.3f, true);
+
             _tipShownAt = Time.unscaledTime;
             Tweens.Delay(root, Mathf.Clamp(1.5f + tipText.Length * 0.04f, 3f, 4.5f), HideTip);
         }
@@ -570,6 +571,13 @@ namespace KnittedPicture.Game
 
             var tip = _tip;
             _tip = null;
+            _loomFullTip = false;
+            Tweens.Kill(tip);
+            if (_tipTargetOutline != null)
+            {
+                Object.Destroy(_tipTargetOutline.gameObject);
+                _tipTargetOutline = null;
+            }
             _tipFading = true;
             _fadingTip = tip;
             _tipKeep = false;

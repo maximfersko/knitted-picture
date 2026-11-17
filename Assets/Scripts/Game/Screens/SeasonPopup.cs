@@ -16,7 +16,7 @@ namespace KnittedPicture.Game
         private const float RowH = 58f;
 
         public SeasonPopup(App app, Action changed)
-            : base(app, bottomSheet: true)
+            : base(app, bottomSheet: true, menu: true)
         {
             var progress = app.Progress;
             var today = app.Today;
@@ -33,8 +33,8 @@ namespace KnittedPicture.Game
             var frameRoot = Ui.Place(Ui.Node(Card, "SeasonFrame"), CardWidth / 2f - art - 10f, Cursor, art, art);
             MiniPicture.Framed(frameRoot, frame.Id, art, app.Levels.Get(1));
             var yarn = YarnCatalog.All[Season.YarnOf(theme)];
-            YarnView.Aura(Card, yarn.Rarity, CardWidth / 2f + art / 2f + 10f, Cursor + art / 2f, art * 0.8f);
-            YarnView.Create(Card, yarn, CardWidth / 2f + art / 2f + 10f, Cursor + art / 2f, art * 0.8f, true);
+            YarnView.Aura(Card, yarn.Rarity, CardWidth / 2f + art / 2f + 10f, Cursor + art / 2f, art * 0.8f, lite: true);
+            YarnView.Create(Card, yarn, CardWidth / 2f + art / 2f + 10f, Cursor + art / 2f, art * 0.8f, true, animate: false);
             Space(art + 10f);
             AddTitle(Season.Name(theme), 22);
             AddText(L.F("Финал: рамка «{0}» и моток «{1}»", frame.Name, yarn.Name), 13, 2);
@@ -57,14 +57,14 @@ namespace KnittedPicture.Game
                 var targets = WeeklyMarathon.Targets;
                 var last = targets[targets.Length - 1];
                 var stitches = Mathf.Min(progress.MarathonStitches(today), last);
-                Ui.Fit(Ui.Label(Card, L.F("Неделя: {0} из {1} петель, каждая веха +1 ступень", stitches, last), 12, Palette.Ink2, 24, Cursor, Inner, 18,
+                Ui.Fit(Ui.Label(Card, L.F("Неделя: {0} из {1} петель, каждая веха +1 ступень", stitches, last), 12, MenuStyle.Quiet, 24, Cursor, Inner, 18,
                     true, TextAnchor.MiddleLeft), 9);
                 Space(20f);
-                Ui.ProgressBar(Card, 24, Cursor, Inner, 8, (float)stitches / last, Palette.Link);
+                Ui.ProgressBar(Card, 24, Cursor, Inner, 8, (float)stitches / last, MenuStyle.Accent);
                 for (var i = 0; i < targets.Length; i++)
                 {
                     var x = 24 + Inner * targets[i] / last;
-                    var mark = Ui.Image(Card, "Milestone", Art.Circle, i < progress.MarathonClaimed(today) ? Palette.Link : Palette.Track);
+                    var mark = Ui.Image(Card, "Milestone", Art.Circle, i < progress.MarathonClaimed(today) ? MenuStyle.Accent : MenuStyle.Line);
                     Ui.PlaceCenter(mark.rectTransform, Mathf.Min(x, 24 + Inner - 6f), Cursor + 4f, 14, 14);
                 }
 
@@ -93,7 +93,6 @@ namespace KnittedPicture.Game
             if (waiting > 0)
             {
                 var claim = AddPrimary(waiting > 1 ? L.F("Забрать ({0})", waiting) : L.T("Забрать"));
-                Ui.Sheen((RectTransform)claim.transform, Inner, 60f, 3.2f, 0.5f);
                 claim.OnClick(() => Claim(app, changed));
             }
             else
@@ -111,9 +110,9 @@ namespace KnittedPicture.Game
         private void StepRow(RectTransform content, SeasonStep step, bool done, bool ready, float y, FrameInfo frame, YarnInfo yarn)
         {
             var w = CardWidth - 48f;
-            var row = Ui.Box(content, "Step" + step.Number, 14, ready ? RarityStyle.Soft(step.Rarity) : done ? Palette.PrimarySoft : Palette.Surface).rectTransform;
+            var row = Ui.Box(content, "Step" + step.Number, 14, ready ? RarityStyle.Soft(step.Rarity) : done ? MenuStyle.Paper : MenuStyle.Surface).rectTransform;
             Ui.Place(row, 24, y, w, RowH - 8f);
-            Ui.Outline(row, 14, ready ? RarityStyle.Color(step.Rarity) : step.Rarity == Rarity.Common ? Palette.Line : Palette.WithAlpha(RarityStyle.Color(step.Rarity), 0.5f),
+            Ui.Outline(row, 14, ready ? RarityStyle.Color(step.Rarity) : done || step.Rarity == Rarity.Common ? MenuStyle.Line : Palette.WithAlpha(RarityStyle.Color(step.Rarity), 0.5f),
                 ready ? 2f : 1.5f);
             var h = RowH - 8f;
 
@@ -137,7 +136,7 @@ namespace KnittedPicture.Game
                 }
 
                 case SeasonPrize.SeasonYarn:
-                    YarnView.Create(row, yarn, iconX, h / 2f, 32, true);
+                    YarnView.Create(row, yarn, iconX, h / 2f, 32, true, animate: false);
                     text = L.F("Моток «{0}»", yarn.Name);
                     break;
                 case SeasonPrize.Yarn:
@@ -172,13 +171,13 @@ namespace KnittedPicture.Game
 
             if (done)
             {
-                var mark = Ui.Image(row, "Done", Art.Circle, Palette.Primary);
+                var mark = Ui.Image(row, "Done", Art.Circle, MenuStyle.Accent);
                 Ui.PlaceCenter(mark.rectTransform, w - 24f, h / 2f, 24, 24);
                 Ui.IconImage(row, Icon.Check, Color.white, w - 24f, h / 2f, 14);
             }
             else if (ready)
             {
-                Ui.Badge(row, w - 24f, h / 2f, 0);
+                Ui.Label(row, "!", 16, MenuStyle.Accent, w - 36f, 0, 24f, h);
             }
             else
             {
@@ -219,7 +218,7 @@ namespace KnittedPicture.Game
                 return;
             }
 
-            app.ShowPopup(new RewardPopup(app, title, Icon.Star, claim.Granted, Back));
+            app.ShowPopup(new RewardPopup(app, title, Icon.Star, claim.Granted, Back, menu: true));
         }
     }
 
@@ -227,7 +226,7 @@ namespace KnittedPicture.Game
     public sealed class FrameRewardPopup : Popup
     {
         public FrameRewardPopup(App app, int frameId, Action? closed)
-            : base(app)
+            : base(app, menu: true)
         {
             Closed = closed;
             var frame = AlbumFrames.Get(frameId);

@@ -14,8 +14,8 @@ namespace KnittedPicture.Game
     {
         private const float PlaySeconds = 3.5f;
 
-        public KnitReplayPopup(App app, LevelData level)
-            : base(app)
+        public KnitReplayPopup(App app, LevelData level, bool menu = false)
+            : base(app, menu: menu)
         {
             AddTitle(level.Title, 24);
 
@@ -36,7 +36,7 @@ namespace KnittedPicture.Game
             }
 
             replay.IdleTap = Again;
-            AddPrimary(L.T("Ещё раз")).OnClick(Again);
+            AddMenuPrimary(L.T("Ещё раз")).OnClick(Again);
             Finish(8);
             Again();
         }

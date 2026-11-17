@@ -115,6 +115,54 @@ namespace KnittedPicture.Game
             });
         }
 
+        /// <summary>Короткая нить от станка к петле. Первая нить клубка оставляет видимый след.</summary>
+        public static void StitchThread(RectTransform layer, Vector3 from, Vector3 to, Color color, float size, float duration,
+            bool first, Action arrived)
+        {
+            if (Tweens.Calm)
+            {
+                Tweens.Delay(layer, duration, arrived);
+                return;
+            }
+
+            var unit = Mathf.Max(0.0001f, Unit(layer));
+            var control = (from + to) * 0.5f + Vector3.up * (16f * unit);
+            var head = Dot(layer, color, size);
+            head.rectTransform.position = from;
+            var thread = first ? Dot(layer, Palette.WithAlpha(color, 0.58f), size) : null;
+            if (thread != null)
+            {
+                thread.rectTransform.position = from;
+                thread.rectTransform.sizeDelta = Vector2.zero;
+            }
+            Tweens.Run(head, duration, t =>
+            {
+                var point = StitchPoint(from, control, to, t);
+                head.rectTransform.position = point;
+                head.rectTransform.localScale = Vector3.one * Mathf.Lerp(1f, 0.55f, t);
+                if (thread != null)
+                {
+                    var back = StitchPoint(from, control, to, Mathf.Max(0f, t - 0.27f));
+                    var direction = point - back;
+                    thread.rectTransform.position = (point + back) * 0.5f;
+                    thread.rectTransform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg);
+                    thread.rectTransform.sizeDelta = new Vector2(direction.magnitude / unit, 2.5f * (1f - 0.4f * t));
+                }
+            }, Ease.OutCubic, () =>
+            {
+                Release(head);
+                if (thread != null) { Release(thread); }
+                if (first) { Ripple(layer, to, color, size); }
+                arrived();
+            });
+        }
+
+        private static Vector3 StitchPoint(Vector3 from, Vector3 control, Vector3 to, float t)
+        {
+            var u = 1f - t;
+            return u * u * from + 2f * u * t * control + t * t * to;
+        }
+
         /// <summary>Колечко по ткани там, куда села петля.</summary>
         private static void Ripple(RectTransform layer, Vector3 at, Color color, float size)
         {

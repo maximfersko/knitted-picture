@@ -47,7 +47,7 @@ namespace KnittedPicture.Game
 
             try
             {
-                _sink.Send(name, json);
+                if (App.Instance?.ManualTestActive != true) { _sink.Send(name, json); }
             }
             catch (Exception e)
             {

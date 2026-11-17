@@ -8,7 +8,7 @@ namespace KnittedPicture.Game
     /// <summary>Моток из «Корзинки»: однотонный, меланж, с блёстками или радужный. Не найденный — серый с «?».</summary>
     public static class YarnView
     {
-        public static RectTransform Create(RectTransform parent, YarnInfo yarn, float cx, float cy, float size, bool owned)
+        public static RectTransform Create(RectTransform parent, YarnInfo yarn, float cx, float cy, float size, bool owned, bool animate = true)
         {
             var root = Ui.PlaceCenter(Ui.Node(parent, "Yarn" + yarn.Id), cx, cy, size, size);
             if (!owned)
@@ -46,6 +46,12 @@ namespace KnittedPicture.Game
                     Ui.PlaceCenter(star.rectTransform, size * x, size * y, size * s, size * s);
                     var rt = star.rectTransform;
                     var image = star;
+                    if (!animate)
+                    {
+                        image.color = Palette.WithAlpha(tint, 0.65f);
+                        continue;
+                    }
+
                     Tweens.Run(rt, 2.2f, t =>
                     {
                         var flash = t < 0.35f ? Ease.Bump(t / 0.35f) : 0f;

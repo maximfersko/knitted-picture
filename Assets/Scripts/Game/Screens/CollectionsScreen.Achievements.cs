@@ -9,10 +9,7 @@ namespace KnittedPicture.Game
     {
         // ---------- Достижения ----------
 
-        /// <summary>
-        /// Три секции: «Можно забрать» (золотые карточки с кнопкой), «В процессе» (прогресс и награда),
-        /// «Получено» (белые карточки с зелёной плашкой — не теряются на фоне).
-        /// </summary>
+        /// <summary>Готовые к получению достижения выше, затем текущий прогресс и полученные медали.</summary>
         private float BuildAchievements(RectTransform content)
         {
             var progress = App.Progress;
@@ -39,8 +36,8 @@ namespace KnittedPicture.Game
                     continue;
                 }
 
-                Ui.Label(content, $"{title} · {items.Count}", 14, Palette.Ink2, 20, y, W - 40, 24, true, TextAnchor.MiddleLeft);
-                y += 28f;
+                Ui.Label(content, $"{title} · {items.Count}", 17, MenuStyle.Ink, 20, y, W - 40, 28, true, TextAnchor.MiddleLeft);
+                y += 32f;
                 foreach (var a in items)
                 {
                     // Строки ниже первого экрана — в следующих кадрах; высота строки известна заранее.
@@ -49,7 +46,7 @@ namespace KnittedPicture.Game
                     if (rowY > H)
                     {
                         Defer(() => AchievementRow(content, item, rowY));
-                        y = rowY + AchievementRowH + 10f;
+                        y = rowY + AchievementRowH;
                     }
                     else
                     {
@@ -57,7 +54,7 @@ namespace KnittedPicture.Game
                     }
                 }
 
-                y += 10f;
+                y += 18f;
             }
 
             return y;
@@ -65,109 +62,62 @@ namespace KnittedPicture.Game
             int Rank(AchievementInfo a) => progress.CanClaimAchievement(a) ? 0 : progress.IsAchievementClaimed(a) ? 2 : 1;
         }
 
-        private const float AchievementRowH = 72f;
+        private const float AchievementRowH = 110f;
 
-        private float AchievementRow(RectTransform content, AchievementInfo a, float y)
+        /// <summary>Медаль, описание и отдельная нижняя строка статуса или действия.</summary>
+        private float AchievementRow(RectTransform content, AchievementInfo achievement, float y)
         {
-            const float rowH = AchievementRowH;
-            const float rightW = 112f;
+            const float h = AchievementRowH;
+            const float medal = 50f;
+            const float medalX = 26f;
+            const float medalY = 43f;
+            const float textX = 63f;
+            const float rewardW = 116f;
             var progress = App.Progress;
-            var claimed = progress.IsAchievementClaimed(a);
-            var can = progress.CanClaimAchievement(a);
-            var w = W - 32f;
-            var row = Ui.Card(content, "Achievement", 16, y, w, rowH, 18, can ? Palette.CoinSoft : Palette.Card, Palette.CardShadow, 3f);
-            if (can)
+            var claimed = progress.IsAchievementClaimed(achievement);
+            var ready = progress.CanClaimAchievement(achievement);
+            var w = W - 40f;
+            var row = Ui.Place(Ui.Node(content, "Achievement"), 20, y, w, h);
+            MenuStyle.Rule(row, 0, 0, w);
+            var icon = Ui.Image(row, "Trophy", Art2.Medal(Art2.BadgeOf(achievement), ready || claimed),
+                Palette.WithAlpha(Color.white, ready || claimed ? 1f : 0.82f));
+            Ui.PlaceCenter(icon.rectTransform, medalX, medalY, medal, medal);
+            if (achievement.Rarity != Rarity.Common)
             {
-                Ui.Outline(row, 18, Palette.Coin, 2f);
+                var gem = Ui.Image(row, "RarityGem", Art2.Gem(achievement.Rarity), Color.white);
+                Ui.PlaceCenter(gem.rectTransform, 11, medalY - 14f, 16, 16);
             }
 
-            // Диск медали в растре выше середины (снизу — ленты): кольцо, сияние и камень ставятся по центру диска,
-            // а не по центру картинки, иначе кольцо «съезжает» вниз относительно медали.
-            const float medal = 56f;
-            var discY = rowH / 2f - medal * 4f / 64f;
-            var discR = medal * 25f / 64f;
-
-            // Медаль со своим рисунком: золотая, когда можно забрать (на мягком сиянии, с искрами) и когда получена
-            // (с зелёной галочкой), серебряная и чуть бледнее — пока в процессе.
-            if (can)
+            var textW = w - textX;
+            Ui.Fit(Ui.Label(row, achievement.Title, 16, MenuStyle.Ink, textX, 8, textW, 24,
+                true, TextAnchor.MiddleLeft), 12);
+            Ui.Fit(Ui.Label(row, achievement.Description, 13, MenuStyle.Quiet, textX, 33, textW, 30,
+                false, TextAnchor.UpperLeft), 11);
+            if (ready)
             {
-                var glow = Ui.Image(row, "Glow", Art.Glow, Palette.WithAlpha(Palette.Coin, 0.5f));
-                var glowRt = glow.rectTransform;
-                Ui.PlaceCenter(glowRt, 36, discY, 76, 76);
-                Tweens.Run(glowRt, 2.2f, t => glowRt.localScale = Vector3.one * (0.9f + 0.14f * Ease.Bump(t)), null, null, 0f, true);
-            }
-
-            // Кольцо цвета редкости за медалью и камень редкости у её края: видно, насколько веха ценная.
-            if (a.Rarity != Rarity.Common)
-            {
-                var halo = Ui.Image(row, "RarityRing", Art.Ring, Palette.WithAlpha(RarityStyle.Color(a.Rarity), claimed || can ? 0.6f : 0.35f));
-                Ui.PlaceCenter(halo.rectTransform, 36, discY, discR * 2f + 10f, discR * 2f + 10f);
-            }
-
-            var cup = Ui.Image(row, "Trophy", Art2.Medal(Art2.BadgeOf(a), can || claimed), Palette.WithAlpha(Color.white, can || claimed ? 1f : 0.85f));
-            var cupRt = cup.rectTransform;
-            Ui.PlaceCenter(cupRt, 36, rowH / 2f, medal, medal);
-            var gem = Ui.Image(row, "RarityGem", Art2.Gem(a.Rarity), Color.white);
-            // Камень — на кольце слева сверху: не закрывает ленты и не прилипает к краю карточки.
-            var ringR = (discR + 5f) * 0.93f;
-            Ui.PlaceCenter(gem.rectTransform, 36f - ringR * 0.7071f, discY - ringR * 0.7071f, 18, 18);
-            if (can)
-            {
-                // Кубок, который ждёт, раз в пару секунд подмигивает искрой и чуть подпрыгивает.
-                var spark = Ui.Image(row, "Spark", Art2.Sparkle, Palette.Hex("#FFF3B0"));
-                var sparkRt = spark.rectTransform;
-                Ui.PlaceCenter(sparkRt, 46, rowH / 2f - 12f, 16, 16);
-                Tweens.Run(sparkRt, 2.4f, t =>
-                {
-                    var flash = t < 0.3f ? Ease.Bump(t / 0.3f) : 0f;
-                    sparkRt.localScale = Vector3.one * (0.1f + flash);
-                    sparkRt.localRotation = Quaternion.Euler(0f, 0f, 120f * t);
-                }, null, null, 0.4f, true);
-                Tweens.Run(cupRt, 2.4f, t => cupRt.localScale = Vector3.one * (1f + 0.08f * (t > 0.5f && t < 0.75f ? Ease.Bump((t - 0.5f) / 0.25f) : 0f)),
-                    null, null, 0f, true);
+                const float claimW = 112f;
+                var claimButton = Ui.Button(row, L.T("Забрать"), w - claimW, 64, claimW, 44,
+                    MenuStyle.Accent, MenuStyle.AccentShadow, Color.white, 15);
+                claimButton.OnClick(() => Claim(progress.ClaimAchievement(achievement, App.Random), achievement.Title,
+                    Icon.Trophy, CollectionsTab.Achievements, Art2.Medal(Art2.BadgeOf(achievement), true)));
             }
             else if (claimed)
             {
-                var tick = Ui.Image(row, "Done", Art.Circle, Palette.Primary);
-                Ui.PlaceCenter(tick.rectTransform, 52, rowH / 2f + 14f, 18, 18);
-                Ui.IconImage(row, Icon.Check, Color.white, 52, rowH / 2f + 14f, 11);
-            }
-
-            // Готовое к получению: полоска уже полная и не нужна, кнопка компактнее и стоит с отступом от текста.
-            const float claimW = 100f;
-            var textW = can ? w - 68f - claimW - 28f : w - 68f - rightW - 26f;
-            var hasBar = !claimed && !can;
-            var titleY = hasBar ? 9f : 14f;
-            Ui.Fit(Ui.Label(row, a.Title, 15, Palette.Ink, 68, titleY, textW, 20, true, TextAnchor.MiddleLeft), 11);
-            Ui.Fit(Ui.Label(row, a.Description, 12, Palette.Ink2, 68, titleY + 21, textW, 18, false, TextAnchor.MiddleLeft), 9);
-            var value = progress.AchievementValue(a);
-            if (hasBar)
-            {
-                Ui.ProgressBar(row, 68, 54, textW, 6, (float)value / a.Target, can ? Palette.Primary : Palette.Link);
-            }
-
-            var right = w - rightW - 10f;
-            if (can)
-            {
-                var target = a;
-                var claimButton = Ui.Button(row, L.T("Забрать"), w - claimW - 14f, 17, claimW, 36, Palette.Primary, Palette.PrimaryShadow, Color.white, 15);
-                claimButton.OnClick(() => Claim(progress.ClaimAchievement(target, App.Random), target.Title, Icon.Trophy, CollectionsTab.Achievements,
-                    Art2.Medal(Art2.BadgeOf(target), true)));
-                Ui.Sheen((RectTransform)claimButton.transform, claimW, 36f, 3.2f, 0.6f + y * 0.002f);
-            }
-            else if (claimed)
-            {
-                var chip = Ui.Card(row, "Done", right + 4, 22, rightW - 4, 28, 14, Palette.PrimarySoft, Palette.PrimarySoft, 0f);
-                Ui.IconImage(chip, Icon.Check, Palette.Primary, 16, 14, 14);
-                Ui.Label(chip, L.T("Получено"), 12, Palette.Primary, 26, 0, rightW - 32, 28, true, TextAnchor.MiddleLeft);
+                Ui.IconImage(row, Icon.Check, MenuStyle.Accent, textX + 8f, 81, 16);
+                Ui.Fit(Ui.Label(row, L.T("Получено"), 13, MenuStyle.Accent, textX + 23, 68, textW - 23, 26,
+                    true, TextAnchor.MiddleLeft), 11);
             }
             else
             {
-                Ui.Label(row, $"{value}/{a.Target}", 13, Palette.Ink2, right, 8, rightW, 20, true, TextAnchor.MiddleRight);
-                RewardInline(row, a.Reward, right + rightW, 42);
+                var value = progress.AchievementValue(achievement);
+                var progressW = textW - rewardW - 8f;
+                Ui.Fit(Ui.Label(row, $"{value}/{achievement.Target}", 13, MenuStyle.Quiet, textX, 63, progressW, 20,
+                    true, TextAnchor.MiddleLeft), 11);
+                Ui.ProgressBar(row, textX, 88, progressW, 5, (float)value / achievement.Target, MenuStyle.Accent);
+                RewardInline(row, achievement.Reward, w - 2f, 81);
             }
 
-            return y + rowH + 10f;
+            return y + h;
         }
 
         /// <summary>
@@ -180,7 +130,7 @@ namespace KnittedPicture.Game
             const float chipW = 78f;
             if (reward.Booster != null)
             {
-                var badge = Ui.Image(parent, "Booster", Art.Circle, Palette.PrimarySoft);
+                var badge = Ui.Image(parent, "Booster", Art.Circle, MenuStyle.Surface);
                 Ui.PlaceCenter(badge.rectTransform, rightEdge - 12, cy, 28, 28);
                 var art = Ui.Image(parent, "BoosterArt", Art2.Booster(reward.Booster.Value), Color.white);
                 Ui.PlaceCenter(art.rectTransform, rightEdge - 12, cy, 24, 24);
@@ -188,9 +138,9 @@ namespace KnittedPicture.Game
 
             if (reward.Coins > 0)
             {
-                var chip = Ui.Box(parent, "Coins", 12, Palette.CoinSoft).rectTransform;
+                var chip = Ui.Box(parent, "Coins", 12, MenuStyle.Paper).rectTransform;
                 Ui.PlaceCenter(chip, rightEdge - boosterColumn - chipW / 2f, cy, chipW, 24);
-                Ui.Label(chip, "+" + reward.Coins, 14, Palette.Ink, 6, 0, chipW - 36, 24, true, TextAnchor.MiddleRight);
+                Ui.Label(chip, "+" + reward.Coins, 14, MenuStyle.Ink, 6, 0, chipW - 36, 24, true, TextAnchor.MiddleRight);
                 Ui.Coin(chip, chipW - 16, 12, 17);
             }
         }

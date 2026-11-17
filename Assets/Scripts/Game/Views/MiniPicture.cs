@@ -159,8 +159,59 @@ namespace KnittedPicture.Game
             return image;
         }
 
-        /// <summary>Плитка альбома: готовая картинка, текущая (бледная, в рамке) или замок.</summary>
+        /// <summary>Пяльцы и выбранные рамки для крупной сетки альбома.</summary>
+        public static Tap AlbumTile(RectTransform parent, LevelData level, TileState state, float x, float y, float size, int stars, bool effects = true)
+        {
+            var root = Ui.Place(Ui.Node(parent, "Tile" + level.id), x, y, size, size);
+            Ui.Stretch(Ui.Image(root, "Hit", null, Color.clear, true).rectTransform);
+            var center = size / 2f;
+            var frame = App.Instance != null ? App.Instance.Progress.SelectedFrame.Id : 0;
+            if (state == TileState.Done && frame != 0)
+            {
+                Framed(root, frame, size, level, effects: effects, lite: true);
+            }
+            else
+            {
+                var locked = state == TileState.Locked;
+                var cloth = Ui.Image(root, "Cloth", Art.Circle, locked ? MenuStyle.Surface : MenuStyle.Paper);
+                Ui.PlaceCenter(cloth.rectTransform, center, center, size * 0.81f, size * 0.81f);
+                if (locked)
+                {
+                    if (!level.mystery)
+                    {
+                        Silhouette(root, level, center, center, size * 0.54f, Palette.WithAlpha(MenuStyle.Quiet, 0.25f));
+                    }
 
+                    Ui.IconImage(root, Icon.Lock, MenuStyle.Quiet, center, center, size * 0.25f);
+                }
+                else
+                {
+                    var current = state == TileState.Current;
+                    Create(root, level, center, center, size * 0.54f, faded: current);
+                    if (current && level.mystery)
+                    {
+                        Ui.Label(root, "?", size * 0.33f, MenuStyle.Accent, 0, 0, size, size);
+                    }
+                }
+
+                var hoop = Ui.Image(root, "Hoop", Art2.Hoop, locked ? Palette.WithAlpha(Color.white, 0.38f) : Color.white);
+                Ui.PlaceCenter(hoop.rectTransform, center, center - size * 0.032f, size, size * 400f / 384f);
+            }
+
+            if (state == TileState.Done)
+            {
+                for (var i = 0; i < 3; i++)
+                {
+                    Ui.IconImage(root, Icon.Star, i < stars ? Palette.CoinShadow : MenuStyle.Line, center + (i - 1) * 15f, size + 8f, 12f);
+                }
+            }
+
+            var tap = root.gameObject.AddComponent<Tap>();
+            tap.PressFeedback = state != TileState.Locked;
+            return tap;
+        }
+
+        /// <summary>Плитка прежней сетки: готовая картинка, текущая (бледная, в рамке) или замок.</summary>
         public static Tap Tile(RectTransform parent, LevelData level, TileState state, float x, float y, float size, int stars = 0)
         {
             // Готовая картинка — в деревянной рамке с белым паспарту, как на стене; текущая — бледный эскиз

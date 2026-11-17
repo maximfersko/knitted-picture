@@ -106,7 +106,7 @@ namespace KnittedPicture.Game.Qa
         /// <summary>Запустить бота на minutes минут.</summary>
         public static void Launch(float minutes, int seed)
         {
-            if (_instance != null)
+            if (_instance != null || App.Instance?.ManualTestActive == true)
             {
                 return;
             }
@@ -567,7 +567,7 @@ namespace KnittedPicture.Game.Qa
             return c[0].x >= -margin && c[0].y >= -margin && c[2].x <= Screen.width + margin && c[2].y <= Screen.height + margin;
         }
 
-        /// <summary>Видно ли: все CanvasGroup сверху не прозрачны.</summary>
+        /// <summary>Элемент виден, если его центр не обрезан прокруткой и родительские группы не прозрачны.</summary>
         private static bool Visible(Transform t)
         {
             var alpha = 1f;
@@ -580,7 +580,24 @@ namespace KnittedPicture.Game.Qa
                 }
             }
 
-            return alpha > 0.05f;
+            if (alpha <= 0.05f)
+            {
+                return false;
+            }
+
+            if (t is RectTransform rect)
+            {
+                var center = Center(rect);
+                foreach (var mask in t.GetComponentsInParent<RectMask2D>())
+                {
+                    if (mask.isActiveAndEnabled && !RectTransformUtility.RectangleContainsScreenPoint((RectTransform)mask.transform, center, null))
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            return true;
         }
 
         private static string Path(Transform t)

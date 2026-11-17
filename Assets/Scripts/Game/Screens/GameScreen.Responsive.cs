@@ -175,7 +175,8 @@ namespace KnittedPicture.Game
                         pair.Value.gameObject.SetActive(false);
                         Object.Destroy(pair.Value.gameObject);
                     }
-                    _oldPreviewTargets.Add(pair.Key);
+                    // Уничтоженный объект Unity равен null, но ссылка остаётся ключом словаря.
+                    _oldPreviewTargets.Add(pair.Key!);
                 }
             }
             foreach (var target in _oldPreviewTargets)

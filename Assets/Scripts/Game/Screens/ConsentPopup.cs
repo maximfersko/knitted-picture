@@ -12,9 +12,9 @@ namespace KnittedPicture.Game
     public sealed class ConsentPopup : Popup
     {
         public ConsentPopup(App app)
-            : base(app, true)
+            : base(app, bottomSheet: true, menu: true)
         {
-            AddIcon(KnittedPicture.Game.Icon.Gift, Palette.Primary, Palette.PrimarySoft, 64);
+            AddIcon(KnittedPicture.Game.Icon.Info, MenuStyle.Accent, MenuStyle.Surface, 64);
             AddTitle(L.T("Реклама в игре"), 24);
             AddText(L.T("Игра бесплатная: её поддерживает реклама. Разрешить показывать рекламу с учётом твоих интересов? ") +
                     L.T("Если нет, реклама будет обычной. Ответ можно поменять в настройках."), 15, 4);

@@ -103,7 +103,7 @@ namespace KnittedPicture.Game
     public sealed class PausePopup : Popup
     {
         public PausePopup(App app, Action restart, Action home, string? warning = null)
-            : base(app)
+            : base(app, menu: true)
         {
             AddTitle(L.T("Пауза"));
             if (warning != null)
@@ -112,7 +112,7 @@ namespace KnittedPicture.Game
                 warn.color = Palette.CoinInk;
             }
 
-            AddPrimary(L.T("Продолжить")).OnClick(Close);
+            AddMenuPrimary(L.T("Продолжить")).OnClick(Close);
             // Звук и музыка переключаются на месте: меняются подпись и значок, окно остаётся.
             var sound = AddSecondary(SoundLabel(app.Progress.SoundOn), app.Progress.SoundOn ? KnittedPicture.Game.Icon.SoundOn : KnittedPicture.Game.Icon.SoundOff);
             BindToggle(sound, () => app.Progress.SoundOn, app.SetSound, SoundLabel,
@@ -131,8 +131,18 @@ namespace KnittedPicture.Game
             AddLink(L.T("Удобство")).OnClick(() =>
             {
                 Close();
-                app.ShowPopup(new ComfortPopup(app, () => app.ShowPopup(new PausePopup(app, restart, home, warning))));
+                app.ShowPopup(new ComfortPopup(app, () => app.ShowPopup(new PausePopup(app, restart, home, warning)), menu: true));
             });
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || KNITTED_QA
+            if (app.ManualTestActive)
+            {
+                AddLink(L.T("Тестовый режим")).OnClick(() =>
+                {
+                    Close();
+                    app.OpenManualTestPanel(() => app.ShowPopup(new PausePopup(app, restart, home, warning)));
+                });
+            }
+#endif
             Finish(12);
         }
 
@@ -163,7 +173,7 @@ namespace KnittedPicture.Game
                 var sprite = Art.Icon(icon(on));
                 var changed = image.sprite != sprite;
                 image.sprite = sprite;
-                var tint = dimWhenOff && !on ? Palette.Ink3 : Palette.Ink;
+                var tint = dimWhenOff && !on ? MenuStyle.Quiet : MenuStyle.Ink;
                 image.color = tint;
                 var rt = image.rectTransform;
                 rt.anchoredPosition = new Vector2(Inner / 2f - label.preferredWidth / 2f - 6f, rt.anchoredPosition.y);
@@ -216,9 +226,50 @@ namespace KnittedPicture.Game
         /// <summary>Строка с пояснением в две строки.</summary>
         protected const float TallRowH = 70f;
 
-        protected ListSheet(App app)
-            : base(app, true)
+        private RectTransform? _list;
+        private float _listHeight;
+
+        protected ListSheet(App app, bool menu = false)
+            : base(app, bottomSheet: true, menu: menu)
         {
+        }
+
+        private RectTransform Rows => _list ?? Card;
+
+        private float RowCursor => _list == null ? Cursor : _listHeight;
+
+        /// <summary>В шторке меню заголовок и возврат стоят над прокручиваемыми строками.</summary>
+        protected void BeginList()
+        {
+            _list = Ui.Scroll(Card, 24f, Cursor, Inner, 1f);
+        }
+
+        /// <summary>Отступ внутри списка. У старого окна паузы все строки лежат прямо на карточке.</summary>
+        protected void ListSpace(float height)
+        {
+            if (_list == null)
+            {
+                Space(height);
+            }
+            else
+            {
+                _listHeight += height;
+            }
+        }
+
+        /// <summary>Высота видимой части не выходит за безопасную область, длинный список можно прокрутить до конца.</summary>
+        protected void FinishList(float bottomPadding = 12f)
+        {
+            if (_list != null)
+            {
+                var viewport = (RectTransform)_list.parent;
+                var height = Mathf.Min(_listHeight, Mathf.Max(1f, App.Height - Cursor - bottomPadding - 18f));
+                viewport.sizeDelta = new Vector2(Inner, height);
+                _list.sizeDelta = new Vector2(Inner, _listHeight);
+                Space(height);
+            }
+
+            Finish(bottomPadding);
         }
 
         /// <summary>Значок строки: фигура из набора иконок, готовый спрайт или пара букв.</summary>
@@ -259,12 +310,19 @@ namespace KnittedPicture.Game
         protected void AddBack(Action back)
         {
             Back = back;
-            Ui.RoundButton(Card, KnittedPicture.Game.Icon.Back, 8f, 8f, 44f, true).OnClick(Dismiss);
+            Ui.RoundButton(Card, KnittedPicture.Game.Icon.Back, 8f, 8f, 44f, true, menu: IsMenu).OnClick(Dismiss);
         }
 
         /// <summary>Подпись раздела над группой строк: мелкий жирный текст капсом, как в системных настройках.</summary>
         protected void AddSection(string text)
         {
+            if (_list != null)
+            {
+                Ui.Fit(Ui.Label(Rows, text, 13, MenuStyle.Quiet, 12f, RowCursor, Inner - 24f, 22f, true, TextAnchor.MiddleLeft), 12);
+                ListSpace(26f);
+                return;
+            }
+
             var label = Ui.Label(Card, text.ToUpperInvariant(), 12, Palette.Ink2, 40f, Cursor, Inner - 32f, 18f, true, TextAnchor.MiddleLeft);
             Ui.Fit(label, 10);
             Space(24f);
@@ -273,6 +331,18 @@ namespace KnittedPicture.Game
         /// <summary>Сгруппированный список: светлая подложка, строки через тонкие разделители.</summary>
         protected RectTransform Group(int rows, float rowH = RowH)
         {
+            if (_list != null)
+            {
+                var sheet = Ui.Place(Ui.Node(Rows, "Group"), 0, RowCursor, Inner, rows * rowH);
+                for (var i = 0; i < rows; i++)
+                {
+                    MenuStyle.Rule(sheet, 12f, i * rowH, Inner - 24f);
+                }
+
+                ListSpace(rows * rowH);
+                return sheet;
+            }
+
             var box = Ui.Box(Card, "Group", 16, Palette.Surface).rectTransform;
             Ui.Place(box, 24, Cursor, Inner, rows * rowH);
             Ui.Outline(box, 16, Palette.Line, 1.5f);
@@ -291,31 +361,47 @@ namespace KnittedPicture.Game
         {
             var row = Ui.Place(Ui.Node(group, title), 0, index * rowH, Inner, rowH);
             Ui.Stretch(Ui.Image(row, "Hit", null, Color.clear, true).rectTransform);
-            var circle = Ui.Image(row, "IconBack", Art.Circle, Palette.WithAlpha(tint, 0.16f));
-            Ui.PlaceCenter(circle.rectTransform, 30f, rowH / 2f, 34f, 34f);
-            if (badge.Sprite != null)
+            var menu = _list != null;
+            var badgeX = menu ? 24f : 30f;
+            if (menu)
             {
-                var image = Ui.Image(row, "Badge", badge.Sprite, Color.white);
-                Ui.PlaceCenter(image.rectTransform, 30f, rowH / 2f, 24f, 24f);
-            }
-            else if (badge.Glyph != null)
-            {
-                Ui.Label(row, badge.Glyph, 15, tint, 13f, rowH / 2f - 17f, 34f, 34f);
-            }
-            else if (badge.Icon != null)
-            {
-                Ui.IconImage(row, badge.Icon.Value, tint, 30f, rowH / 2f, 20f);
-            }
-
-            var textW = Inner - 140f;
-            if (note == null)
-            {
-                Ui.Label(row, title, 16, Palette.Ink, 58f, 0, textW, rowH, false, TextAnchor.MiddleLeft);
+                tint = MenuStyle.Quiet;
             }
             else
             {
-                Ui.Fit(Ui.Label(row, title, 16, Palette.Ink, 58f, 9f, textW, 24f, false, TextAnchor.MiddleLeft), 13);
-                var hint = Ui.Label(row, note, 12, Palette.Ink2, 58f, 32f, textW, rowH - 38f, false, TextAnchor.UpperLeft);
+                var circle = Ui.Image(row, "IconBack", Art.Circle, Palette.WithAlpha(tint, 0.16f));
+                Ui.PlaceCenter(circle.rectTransform, badgeX, rowH / 2f, 34f, 34f);
+            }
+
+            if (badge.Sprite != null)
+            {
+                var image = Ui.Image(row, "Badge", badge.Sprite, Color.white);
+                Ui.PlaceCenter(image.rectTransform, badgeX, rowH / 2f, 24f, 24f);
+            }
+            else if (badge.Glyph != null)
+            {
+                Ui.Label(row, badge.Glyph, 15, tint, badgeX - 17f, rowH / 2f - 17f, 34f, 34f);
+            }
+            else if (badge.Icon != null)
+            {
+                Ui.IconImage(row, badge.Icon.Value, tint, badgeX, rowH / 2f, 20f);
+            }
+
+            var labelX = menu ? 46f : 58f;
+            var textW = menu ? Inner - 120f : Inner - 140f;
+            var ink = menu ? MenuStyle.Ink : Palette.Ink;
+            if (note == null)
+            {
+                var label = Ui.Label(row, title, 16, ink, labelX, 0, textW, rowH, false, TextAnchor.MiddleLeft);
+                if (menu)
+                {
+                    Ui.Fit(label, 14);
+                }
+            }
+            else
+            {
+                Ui.Fit(Ui.Label(row, title, 16, ink, labelX, 9f, textW, 24f, false, TextAnchor.MiddleLeft), 13);
+                var hint = Ui.Label(row, note, 12, menu ? MenuStyle.Quiet : Palette.Ink2, labelX, 32f, textW, rowH - 38f, false, TextAnchor.UpperLeft);
                 hint.lineSpacing = 0.9f;
                 Ui.Fit(hint, 10);
             }
@@ -327,9 +413,15 @@ namespace KnittedPicture.Game
         protected void NavRow(RectTransform group, int index, Badge badge, Color tint, string title, Action open, string? note = null, float rowH = RowH)
         {
             var row = Row(group, index, badge, tint, title, note, rowH);
-            var chevron = Ui.IconImage(row, KnittedPicture.Game.Icon.Back, Palette.Ink3, Inner - 24f, rowH / 2f, 18f);
+            var chevron = Ui.IconImage(row, KnittedPicture.Game.Icon.Back, _list == null ? Palette.Ink3 : MenuStyle.Quiet, Inner - 24f, rowH / 2f, 18f);
             chevron.rectTransform.localScale = new Vector3(-1f, 1f, 1f);
-            row.gameObject.AddComponent<Tap>().OnClick(open);
+            row.gameObject.AddComponent<Tap>().OnClick(() =>
+            {
+                if (IsOpen)
+                {
+                    open();
+                }
+            });
         }
 
         /// <summary>Строка с переключателем справа; тап по всей строке переключает.</summary>
@@ -341,20 +433,41 @@ namespace KnittedPicture.Game
             const float trackH = 32f;
             var track = Ui.Box(row, "Switch", trackH / 2f, Palette.Inactive);
             Ui.PlaceCenter(track.rectTransform, Inner - 16f - trackW / 2f, rowH / 2f, trackW, trackH);
-            var knob = Ui.Image(track.rectTransform, "Knob", Art.Circle, Color.white).rectTransform;
+            var knobImage = Ui.Image(track.rectTransform, "Knob", Art.Circle, Color.white);
+            var knob = knobImage.rectTransform;
             Ui.PlaceCenter(knob, trackH / 2f, trackH / 2f, trackH - 6f, trackH - 6f);
 
             void Show(float t)
             {
-                track.color = Color.Lerp(Palette.Inactive, Palette.Primary, t);
+                if (_list == null)
+                {
+                    track.color = Color.Lerp(Palette.Inactive, Palette.Primary, t);
+                }
+                else
+                {
+                    track.color = Color.Lerp(MenuStyle.Line, MenuStyle.Accent, t);
+                    knobImage.color = Color.Lerp(MenuStyle.Quiet, Color.white, t);
+                }
+
                 knob.anchoredPosition = new Vector2(Mathf.LerpUnclamped(trackH / 2f, trackW - trackH / 2f, t), knob.anchoredPosition.y);
             }
 
             Show(get() ? 1f : 0f);
             row.gameObject.AddComponent<Tap>().OnClick(() =>
             {
+                if (!IsOpen)
+                {
+                    return;
+                }
+
                 var on = !get();
                 set(on);
+                if (_list != null)
+                {
+                    Show(on ? 1f : 0f);
+                    return;
+                }
+
                 // Шарик едет от того места, где он сейчас (тап посреди пути не рвёт движение), и замедляется к краю,
                 // без отскока. В полёте чуть сплющивается, как капля; «Меньше движения» без сплющивания.
                 var from = Mathf.Clamp01((knob.anchoredPosition.x - trackH / 2f) / (trackW - trackH));
@@ -384,29 +497,59 @@ namespace KnittedPicture.Game
         /// показ предложения «Убрать рекламу» второй раз в аналитику не уходит (один <c>offer_view</c> за открытие настроек).
         /// </param>
         public SettingsPopup(App app, bool fromBack = false)
-            : base(app)
+            : base(app, menu: true)
         {
             AddTitle(L.T("Настройки"), 24);
+            BeginList();
 
-            // Строки только для того, что в этой сборке действительно работает: напоминания — при пакете
-            // уведомлений на телефоне, персональная реклама — когда SDK рекламы спрашивает согласие.
-            var consent = app.Ads.NeedsConsent;
-            var reminders = Reminders.Supported;
-            var group = Group(3 + (reminders ? 1 : 0) + (consent ? 1 : 0));
-            var line = 0;
-            ToggleRow(group, line++, KnittedPicture.Game.Icon.SoundOn, Palette.Link, L.T("Звук"),
+            AddSection(L.T("Звук и вибрация"));
+            var sound = Group(3);
+            ToggleRow(sound, 0, KnittedPicture.Game.Icon.SoundOn, Palette.Link, L.T("Звук"),
                 () => app.Progress.SoundOn, app.SetSound);
-            ToggleRow(group, line++, KnittedPicture.Game.Icon.Music, Palette.Primary, L.T("Музыка"),
+            ToggleRow(sound, 1, KnittedPicture.Game.Icon.Music, Palette.Primary, L.T("Музыка"),
                 () => app.Progress.Data.musicOn, app.SetMusic);
-            ToggleRow(group, line++, KnittedPicture.Game.Icon.Vibrate, Palette.Link, L.T("Вибрация"),
+            ToggleRow(sound, 2, KnittedPicture.Game.Icon.Vibrate, Palette.Link, L.T("Вибрация"),
                 () => app.Progress.Data.hapticsOn, app.SetHaptics);
-            if (reminders)
+
+            ListSpace(12f);
+            AddSection(L.T("Игра"));
+            var game = Group(3);
+            NavRow(game, 0, new Badge("Aa"), Palette.Link, L.T("Удобство"), () =>
             {
-                ToggleRow(group, line++, KnittedPicture.Game.Icon.Bell, Palette.CoinShadow, L.T("Напоминания"),
+                Close();
+                app.ShowPopup(new ComfortPopup(app, () => app.ShowPopup(new SettingsPopup(app, true)), menu: true));
+            });
+            NavRow(game, 1, new Badge(L.IsRussian ? "Ru" : "En"), Palette.Primary,
+                L.T("Язык") + " · " + LanguagePopup.NameOf(L.Lang), () =>
+                {
+                    Close();
+                    app.ShowPopup(new LanguagePopup(app));
+                });
+            NavRow(game, 2, KnittedPicture.Game.Icon.Info, Palette.Primary, L.T("Как играть"), () =>
+            {
+                Close();
+                app.ShowIntro();
+            });
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || KNITTED_QA
+            ListSpace(12f);
+            NavRow(Group(1), 0, KnittedPicture.Game.Icon.Check, Palette.Primary,
+                L.T(app.ManualTestActive ? "Тестовый режим включён" : "Тестовый режим"), () =>
+                {
+                    Close();
+                    app.OpenManualTestPanel(() => app.ShowPopup(new SettingsPopup(app, true)));
+                });
+#endif
+
+            if (Reminders.Supported && !app.ManualTestActive)
+            {
+                ListSpace(12f);
+                AddSection(L.T("Уведомления"));
+                ToggleRow(Group(1), 0, KnittedPicture.Game.Icon.Bell, Palette.CoinShadow, L.T("Напоминания"),
                     () => app.Progress.Data.remindersOn, on =>
                     {
                         app.Progress.Data.remindersOn = on;
-                        if (on)
+                        if (on && !app.ManualTestActive)
                         {
                             Reminders.AskPermission();
                         }
@@ -415,54 +558,89 @@ namespace KnittedPicture.Game
                     });
             }
 
-            if (consent)
-            {
-                ToggleRow(group, line, KnittedPicture.Game.Icon.Gift, Palette.Primary, L.T("Персональная реклама"),
-                    () => app.Progress.Data.adsConsent == 1, app.SetAdsConsent);
-            }
-
-            Space(12f);
-
-            // «Без рекламы» — только там, где покупки работают (RuStore с SDK), и пропадает после покупки.
+            var consent = app.Ads.NeedsConsent;
             var buyNoAds = app.Purchases.Available && !app.Progress.Data.adsRemoved;
-            var help = Group(4 + (buyNoAds ? 1 : 0));
-            var row = 0;
-
-            // Язык: названия языков на них самих, чтобы свой язык нашёлся, даже если интерфейс непонятен.
-            NavRow(help, row++, new Badge(L.IsRussian ? "Ru" : "En"), Palette.Primary,
-                L.T("Язык") + ": " + (L.IsRussian ? "Русский" : "English"),
-                () => app.SetLanguage(L.IsRussian ? L.English : L.Russian));
-            NavRow(help, row++, new Badge("Aa"), Palette.Link, L.T("Удобство"), () =>
+            if (consent || buyNoAds)
             {
-                Close();
-                app.ShowPopup(new ComfortPopup(app, () => app.ShowPopup(new SettingsPopup(app, true))));
-            });
-            NavRow(help, row++, KnittedPicture.Game.Icon.Info, Palette.Primary, L.T("Как играть"), () =>
-            {
-                Close();
-                app.ShowIntro();
-            });
-            if (buyNoAds)
-            {
-                if (!fromBack)
+                ListSpace(12f);
+                AddSection(L.T("Реклама"));
+                var ads = Group((consent ? 1 : 0) + (buyNoAds ? 1 : 0));
+                if (consent)
                 {
-                    Analytics.Event("offer_view", ("placement", "no_ads"));
+                    ToggleRow(ads, 0, KnittedPicture.Game.Icon.Gift, Palette.Primary, L.T("Персональная реклама"),
+                        () => app.Progress.Data.adsConsent == 1, app.SetAdsConsent);
                 }
 
-                NavRow(help, row++, KnittedPicture.Game.Icon.Star, Palette.CoinShadow, L.T("Убрать рекламу"), () =>
+                if (buyNoAds)
                 {
-                    Close();
-                    app.BuyNoAds();
-                });
+                    if (!fromBack)
+                    {
+                        Analytics.Event("offer_view", ("placement", "no_ads"));
+                    }
+
+                    NavRow(ads, consent ? 1 : 0, KnittedPicture.Game.Icon.Star, Palette.CoinShadow, L.T("Убрать рекламу"), () =>
+                    {
+                        Close();
+                        app.BuyNoAds();
+                    });
+                }
             }
 
-            NavRow(help, row, KnittedPicture.Game.Icon.Album, Palette.Ink2, L.T("Об игре"), () =>
+            ListSpace(12f);
+            NavRow(Group(1), 0, KnittedPicture.Game.Icon.Album, Palette.Ink2, L.T("Об игре"), () =>
             {
                 Close();
                 app.ShowPopup(new AboutPopup(app));
             });
 
-            Finish(12);
+            FinishList();
+        }
+    }
+
+    /// <summary>Явный выбор языка с отметкой текущего и возвратом к настройкам.</summary>
+    public sealed class LanguagePopup : ListSheet
+    {
+        public LanguagePopup(App app)
+            : base(app, menu: true)
+        {
+            AddBack(() => app.ShowPopup(new SettingsPopup(app, true)));
+            AddTitle(L.T("Язык"), 24);
+            BeginList();
+            var group = Group(2);
+            AddLanguage(group, 0, L.Russian, "Ru");
+            AddLanguage(group, 1, L.English, "En");
+            FinishList();
+        }
+
+        // Самоназвания видны одинаково на обоих языках.
+        internal static string NameOf(string language) => language == L.Russian ? "Русский" : "English";
+
+        private void AddLanguage(RectTransform group, int index, string language, string glyph)
+        {
+            var row = Row(group, index, new Badge(glyph), MenuStyle.Quiet, NameOf(language));
+            var current = L.Lang == language;
+            if (current)
+            {
+                Ui.IconImage(row, KnittedPicture.Game.Icon.Check, MenuStyle.Accent, Inner - 24f, RowH / 2f, 20f);
+            }
+
+            row.gameObject.AddComponent<Tap>().OnClick(() =>
+            {
+                if (!IsOpen)
+                {
+                    return;
+                }
+
+                if (current)
+                {
+                    Dismiss();
+                }
+                else
+                {
+                    Close();
+                    App.SetLanguage(language);
+                }
+            });
         }
     }
 
@@ -476,8 +654,8 @@ namespace KnittedPicture.Game
     {
         private readonly bool _largeText;
 
-        public ComfortPopup(App app, Action? back = null)
-            : base(app)
+        public ComfortPopup(App app, Action? back = null, bool menu = false)
+            : base(app, menu)
         {
             _largeText = app.Progress.Data.largeText;
             if (back != null)
@@ -486,25 +664,31 @@ namespace KnittedPicture.Game
             }
 
             AddTitle(L.T("Удобство"), 24);
+            if (menu)
+            {
+                BeginList();
+            }
+
             var data = app.Progress.Data;
+            var rowHeight = menu ? 84f : TallRowH;
             AddSection(L.T("Экран и движение"));
-            var group = Group(3, TallRowH);
+            var group = Group(3, rowHeight);
             ToggleRow(group, 0, KnittedPicture.Game.Icon.Pause, Palette.Primary, L.T("Меньше движения"),
                 () => data.reduceMotion, on => Set(() => data.reduceMotion = on),
-                L.T("Без покачиваний, всплытий, пружин и тряски"), TallRowH);
+                L.T("Без покачиваний, всплытий, пружин и тряски"), rowHeight);
             ToggleRow(group, 1, new Badge("Aa"), Palette.CoinShadow, L.T("Крупный текст"),
                 () => data.largeText, on => Set(() => data.largeText = on),
-                L.T("Мелкие подписи крупнее, где помещаются"), TallRowH);
+                L.T("Мелкие подписи крупнее, где помещаются"), rowHeight);
             ToggleRow(group, 2, KnittedPicture.Game.Icon.Bolt, Palette.Ink2, L.T("Экономия заряда"),
                 () => data.batterySaver, on => Set(() => data.batterySaver = on),
-                L.T("30 кадров в секунду вместо 60: телефон меньше греется"), TallRowH);
+                L.T("30 кадров в секунду вместо 60: телефон меньше греется"), rowHeight);
 
-            Space(12f);
+            ListSpace(12f);
             AddSection(L.T("Подсказки"));
-            var hints = Group(1, TallRowH);
+            var hints = Group(1, rowHeight);
             ToggleRow(hints, 0, KnittedPicture.Game.Icon.Hand, Palette.Primary, L.T("Подсказка хода"),
                 () => data.idleHints, on => Set(() => data.idleHints = on),
-                L.T("Нужный клубок засветится, если долго нет хода"), TallRowH);
+                L.T("Нужный клубок засветится, если долго нет хода"), rowHeight);
 
             // Крупный текст ложится на новые подписи: экран под шторкой перестраивается, когда она закрыта.
             Closed = () =>
@@ -514,7 +698,7 @@ namespace KnittedPicture.Game
                     App.RefreshScreen();
                 }
             };
-            Finish(12);
+            FinishList();
         }
 
         private void Set(Action change)
@@ -531,10 +715,12 @@ namespace KnittedPicture.Game
     public sealed class AboutPopup : ListSheet
     {
         public AboutPopup(App app)
-            : base(app)
+            : base(app, menu: true)
         {
             AddBack(() => app.ShowPopup(new SettingsPopup(app, true)));
             AddTitle(L.T("Об игре"), 24);
+            AddText(L.T("Версия ") + Application.version, 14, 1).color = MenuStyle.Quiet;
+            BeginList();
 
             var rate = StoreLinks.Rate;
             var mail = StoreLinks.Support(app);
@@ -560,31 +746,47 @@ namespace KnittedPicture.Game
             NavRow(group, row, KnittedPicture.Game.Icon.Info, Palette.Ink2, L.T("Политика конфиденциальности"),
                 () => Application.OpenURL(StoreConfig.PrivacyPolicyUrl));
 
-            Space(12f);
-
-            // Сброс — отдельной строкой, красным. Первое касание спрашивает, второе стирает.
+            ListSpace(20f);
             var danger = Group(1);
             var resetRow = Ui.Place(Ui.Node(danger, "Reset"), 0, 0, Inner, RowH);
             Ui.Stretch(Ui.Image(resetRow, "Hit", null, Color.clear, true).rectTransform);
-            var resetLabel = Ui.Label(resetRow, L.T("Сбросить прогресс"), 16, Palette.Danger, 0, 0, Inner, RowH);
-            var armed = false;
+            Ui.Fit(Ui.Label(resetRow, L.T("Сбросить прогресс"), 16, Palette.Danger, 12f, 0, Inner - 24f, RowH,
+                false, TextAnchor.MiddleLeft), 14);
             resetRow.gameObject.AddComponent<Tap>().OnClick(() =>
             {
-                if (armed)
+                if (IsOpen)
                 {
-                    app.ResetProgress();
-                    return;
+                    Close();
+                    app.ShowPopup(new ResetProgressPopup(app));
                 }
-
-                armed = true;
-                resetLabel.text = L.T("Точно стереть всё? Тапни ещё раз");
-                Haptics.Play(Haptic.Medium);
             });
 
-            Space(10f);
-            var version = AddText(L.T("Версия ") + Application.version, 12, 1);
-            version.color = Palette.Ink3;
-            Finish(8);
+            FinishList();
+        }
+
+        /// <summary>Сброс только после отдельного подтверждения. Любой выход возвращает к информации об игре.</summary>
+        private sealed class ResetProgressPopup : Popup
+        {
+            public ResetProgressPopup(App app)
+                : base(app, menu: true)
+            {
+                Back = () => app.ShowPopup(new AboutPopup(app));
+                AddTitle(L.T("Сбросить прогресс"), 24);
+                AddText(L.T("Игровой прогресс будет удалён. Настройки и покупки сохранятся."));
+                AddSecondary(L.T("Отменить")).OnClick(Dismiss);
+                var confirm = Ui.Button(Card, L.T("Сбросить прогресс"), 24f, Cursor, Inner, 54f,
+                    Palette.Danger, Palette.Danger, Color.white, 14);
+                confirm.OnClick(() =>
+                {
+                    if (IsOpen)
+                    {
+                        Close();
+                        app.ResetProgress();
+                    }
+                });
+                Space(54f);
+                Finish();
+            }
         }
     }
 

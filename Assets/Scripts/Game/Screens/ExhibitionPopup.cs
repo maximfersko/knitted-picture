@@ -18,9 +18,11 @@ namespace KnittedPicture.Game
     {
         private readonly int[] _levels;
         private readonly int[] _frames;
+        private PicturePickerPopup? _picker;
+        private bool CanEdit => IsOpen && (_picker == null || !_picker.IsOpen);
 
         public ExhibitionPopup(App app, Action changed, int[]? levels = null, int[]? frames = null)
-            : base(app, bottomSheet: true)
+            : base(app, bottomSheet: true, menu: true)
         {
             Closed = changed;
             var progress = app.Progress;
@@ -73,18 +75,22 @@ namespace KnittedPicture.Game
                 total += Slot(app, theme, i, x, top, slotW, size, done);
             }
 
-            Space(size + (done ? 46f : 92f));
+            Space(size + (done ? 56f : 106f));
 
             // Сумма и медали: полоска до 360 с отметками бронзы, серебра и золота.
             var medal = Exhibition.MedalOf(total);
-            Ui.Label(Card, L.F("Оценка жюри: {0}", total), 16, Palette.Ink, 24, Cursor, Inner - 120, 24, true, TextAnchor.MiddleLeft);
-            Ui.Label(Card, Exhibition.MedalName(medal), 15, MedalColor(medal), 24 + Inner - 120, Cursor, 120, 24, true, TextAnchor.MiddleRight);
+            var medalWidth = Mathf.Min(120f, Inner * 0.39f);
+            Ui.Fit(Ui.Label(Card, L.F("Оценка жюри: {0}", total), 16, MenuStyle.Ink, 24, Cursor, Inner - medalWidth - 8f,
+                24, true, TextAnchor.MiddleLeft), 12);
+            Ui.Fit(Ui.Label(Card, Exhibition.MedalName(medal), 15, medal > 0 ? MedalColor(medal) : MenuStyle.Quiet,
+                24 + Inner - medalWidth, Cursor, medalWidth, 24, true, TextAnchor.MiddleRight), 11);
             Space(30f);
             const float max = 360f;
-            Ui.ProgressBar(Card, 24, Cursor, Inner, 10, Mathf.Min(1f, total / max), MedalColor(Mathf.Max(1, medal)));
+            Ui.ProgressBar(Card, 24, Cursor, Inner, 10, Mathf.Min(1f, total / max),
+                medal > 0 ? MedalColor(medal) : MenuStyle.Accent, trackColor: MenuStyle.Line);
             foreach (var need in Exhibition.MedalScores)
             {
-                var tick = Ui.Box(Card, "Tick", 1, Palette.Card).rectTransform;
+                var tick = Ui.Box(Card, "Tick", 1, total >= need ? MenuStyle.Paper : MenuStyle.Quiet).rectTransform;
                 Ui.Place(tick, 24 + Inner * need / max - 1f, Cursor, 2f, 10f);
             }
 
@@ -102,7 +108,6 @@ namespace KnittedPicture.Game
             else
             {
                 var submit = AddPrimary(L.T("Выставить"));
-                Ui.Sheen((RectTransform)submit.transform, Inner, 60f, 3.2f, 0.5f);
                 submit.OnClick(() => Submit(app, changed));
             }
 
@@ -118,12 +123,12 @@ namespace KnittedPicture.Game
             var (colorPoints, starPoints, framePoints) = Exhibition.Breakdown(level, stars, frame, theme);
             var score = colorPoints + starPoints + framePoints;
             var root = Ui.Place(Ui.Node(Card, "Slot" + index), x + (w - size) / 2f, y, size, size);
-            MiniPicture.Framed(root, frame.Id, size, level);
-            Ui.Fit(Ui.Label(Card, L.F("{0} очк.", score), 13, Palette.Ink, x, y + size + 4f, w, 20), 9);
+            MiniPicture.Framed(root, frame.Id, size, level, lite: true);
+            Ui.Fit(Ui.Label(Card, L.F("{0} очк.", score), 14, MenuStyle.Ink, x, y + size + 4f, w, 21), 10);
 
             // Из чего очки: цвета, звёзды, рамка — видно, что поменять, чтобы стало больше.
-            Ui.Fit(Ui.Label(Card, L.F("цвета {0} · ★ {1} · рамка {2}", colorPoints, starPoints, framePoints), 10, Palette.Ink3, x - 4f, y + size + 22f, w + 8f, 16,
-                false), 7);
+            Ui.Fit(Ui.Label(Card, L.F("цвета {0} · ★ {1} · рамка {2}", colorPoints, starPoints, framePoints), 11, MenuStyle.Quiet,
+                x, y + size + 25f, w, 26, false), 9);
             if (done)
             {
                 return score;
@@ -133,17 +138,33 @@ namespace KnittedPicture.Game
             var owned = AlbumFrames.All.Where(f => app.Progress.FrameOwned(f.Id)).ToList();
             var bestGain = owned.Max(f => Exhibition.Score(level, stars, f, theme)) - score;
 
-            root.gameObject.AddComponent<Tap>().OnClick(() => app.ShowPopup(new PicturePickerPopup(app, theme, _levels, picked =>
+            root.gameObject.AddComponent<Tap>().OnClick(() =>
             {
-                var levels = (int[])_levels.Clone();
-                levels[index] = picked;
-                Reopen(app, levels, _frames);
-            })));
+                if (!CanEdit)
+                {
+                    return;
+                }
+
+                _picker = app.ShowPopup(new PicturePickerPopup(app, theme, _levels, picked =>
+                {
+                    var levels = (int[])_levels.Clone();
+                    levels[index] = picked;
+                    Reopen(app, levels, _frames);
+                }));
+            });
 
             var better = bestGain > 0;
-            Ui.Button(Card, better ? L.F("Рамка +{0}", bestGain) : L.T("Рамка"), x + 2f, y + size + 44f, w - 4f, 36f,
-                better ? Palette.PrimarySoft : Palette.Surface, Palette.CardShadow, better ? Palette.Primary : Palette.Ink, 13).OnClick(() =>
+            var choice = Ui.Card(Card, "ChangeFrame", x + 2f, y + size + 54f, w - 4f, 44f, 9f,
+                better ? MenuStyle.Paper : MenuStyle.Surface, MenuStyle.Line, 2f, true);
+            Ui.Fit(Ui.Label(choice, better ? L.F("Рамка +{0}", bestGain) : L.T("Рамка"), 13,
+                better ? MenuStyle.Accent : MenuStyle.Ink, 2f, 0f, w - 8f, 44f), 10);
+            choice.gameObject.AddComponent<Tap>().OnClick(() =>
             {
+                if (!CanEdit)
+                {
+                    return;
+                }
+
                 // По кругу, но сначала — самая выгодная, если она ещё не стоит.
                 var ids = owned.Select(f => f.Id).ToList();
                 var best = owned.OrderByDescending(f => Exhibition.Score(level, stars, f, theme)).First().Id;
@@ -157,6 +178,11 @@ namespace KnittedPicture.Game
 
         private void Reopen(App app, int[] levels, int[] frames)
         {
+            if (!CanEdit)
+            {
+                return;
+            }
+
             var changed = Closed;
             Closed = null;
             Close();
@@ -165,6 +191,11 @@ namespace KnittedPicture.Game
 
         private void Submit(App app, Action changed)
         {
+            if (!CanEdit)
+            {
+                return;
+            }
+
             var pictures = _levels.Select(id => app.Levels.Get(id)).ToList();
             var result = app.Progress.SubmitExhibition(app.Today, pictures, _frames, app.Random);
             if (result == null)
@@ -182,7 +213,7 @@ namespace KnittedPicture.Game
             {
                 Sfx.Play(Sound.Win, 0.6f);
                 app.ShowPopup(new RewardPopup(app, L.F("Выставка: {0}", Exhibition.MedalName(r.Medal)), Icon.Trophy, r.Granted.Value, changed,
-                    Art2.Trophy(r.Medal >= 3)));
+                    Art2.Trophy(r.Medal >= 3), menu: true));
             }
             else
             {
@@ -228,17 +259,17 @@ namespace KnittedPicture.Game
     public sealed class PicturePickerPopup : Popup
     {
         public PicturePickerPopup(App app, ExhibitionTheme theme, IReadOnlyCollection<int> taken, Action<int> picked)
-            : base(app, bottomSheet: true)
+            : base(app, bottomSheet: true, menu: true)
         {
             AddTitle(L.T("Какую картинку выставить?"), 20);
             AddText(L.F("Тема «{0}»: процент — сколько цветов картинки в тему", theme.Name), 13, 2);
-            const int columns = 4;
             const float gap = 10f;
+            var columns = Inner >= 4 * 44f + 3 * gap ? 4 : 3;
             var cellW = Mathf.Floor((Inner - gap * (columns - 1)) / columns);
             var cellH = cellW + 22f;
             var levels = app.Progress.Data.completed.Where(app.Levels.Has).OrderBy(id => id).ToList();
             var rows = (levels.Count + columns - 1) / columns;
-            var viewH = RoomFor(8f + 12f, rows * (cellH + gap));
+            var viewH = Mathf.Min(RoomFor(8f + 12f), Mathf.Max(64f, rows * (cellH + gap)));
             var content = Ui.Scroll(Card, 24, Cursor, Inner, viewH);
             content.sizeDelta = new Vector2(Inner, rows * (cellH + gap));
             for (var i = 0; i < levels.Count; i++)
@@ -246,7 +277,13 @@ namespace KnittedPicture.Game
                 var level = app.Levels.Get(levels[i]);
                 var x = (i % columns) * (cellW + gap);
                 var y = (i / columns) * (cellH + gap);
-                Stagger(i, 16, () => PickTile(app, theme, taken, picked, content, level, x, y, cellW));
+                Stagger(i, 16, () =>
+                {
+                    if (IsOpen)
+                    {
+                        PickTile(app, theme, taken, picked, content, level, x, y, cellW);
+                    }
+                });
             }
 
             Space(viewH + 8f);
@@ -256,22 +293,31 @@ namespace KnittedPicture.Game
         private void PickTile(App app, ExhibitionTheme theme, IReadOnlyCollection<int> taken, Action<int> picked, RectTransform content, LevelData level,
             float x, float y, float cellW)
         {
+            var used = taken.Contains(level.id);
+            var tile = Ui.Box(content, "Pick", 10f, used ? MenuStyle.Surface : MenuStyle.Paper, !used).rectTransform;
+            Ui.Place(tile, x, y, cellW, cellW + 22f);
+            var size = cellW - 8f;
+            var picture = Ui.Place(Ui.Node(tile, "FramedWork"), 4f, 4f, size, size);
+            var frame = MiniPicture.Framed(picture, app.Progress.SelectedFrame.Id, size, level, effects: false);
+            frame.raycastTarget = false;
+            var share = Mathf.RoundToInt(100f * Exhibition.Share(level, theme));
+            Ui.Label(tile, share + "%", 12, !used && share >= 50 ? MenuStyle.Accent : MenuStyle.Quiet, 0f, cellW, cellW, 19f);
+            if (used)
             {
-                var used = taken.Contains(level.id);
-                var tile = Ui.Box(content, "Pick", 12, used ? Palette.Track : Palette.Surface, true).rectTransform;
-                Ui.Place(tile, x, y, cellW, cellW);
-                MiniPicture.Create(tile, level, cellW / 2f, cellW / 2f, cellW - 12f, used);
-                var share = Mathf.RoundToInt(100f * Exhibition.Share(level, theme));
-                Ui.Label(content, share + "%", 12, share >= 50 ? Palette.Primary : Palette.Ink2, x, y + cellW + 2f, cellW, 18);
-                if (!used)
+                var mark = Ui.Image(tile, "Placed", Art.Circle, MenuStyle.Accent);
+                Ui.PlaceCenter(mark.rectTransform, cellW - 12f, 12f, 17f, 17f);
+                Ui.IconImage(tile, Icon.Check, Color.white, cellW - 12f, 12f, 11f);
+            }
+            else
+            {
+                tile.gameObject.AddComponent<Tap>().OnClick(() =>
                 {
-                    var id = level.id;
-                    tile.gameObject.AddComponent<Tap>().OnClick(() =>
+                    if (IsOpen)
                     {
                         Close();
-                        picked(id);
-                    });
-                }
+                        picked(level.id);
+                    }
+                });
             }
         }
     }

@@ -120,6 +120,7 @@ namespace KnittedPicture.Game
                 var source = _field.FirstOrDefault(f => f.Column == placed.Column && f.Depth == placed.Depth);
                 flights.Add((placed, source != null ? Ui.WorldCenter(source.View.Root) : Ui.WorldCenter(_fieldContent)));
                 _arriving.Add(placed.Spool.Id);
+                _workingSpools.Remove(placed.Spool.Id);
             }
 
             RefreshField();
@@ -160,11 +161,10 @@ namespace KnittedPicture.Game
                 var target = SlotTarget(placed.Slot);
                 var scale = SpoolSizeAt(placed.Slot) / _spoolSize;
 
-                // Клубок взлетает дугой: в начале вытягивается вдоль рывка (его «взяли»), в полёте чуть
-                // поворачивается, у станка сжимается к размеру слота. Приземление — сплющивание с отскоком и пух.
-                var lift = (40f + Mathf.Abs(target.x - from.x) / Mathf.Max(0.0001f, _fx.lossyScale.x) * 0.12f) * _fx.lossyScale.x;
+                // Полёт к центру лунки и короткая посадка на той же позиции.
+                var lift = 30f * _fx.lossyScale.y;
                 var control = (from + target) / 2f + new Vector3(0f, lift, 0f);
-                var spin = (target.x > from.x ? -1f : 1f) * 14f;
+                var spin = (target.x > from.x ? -1f : 1f) * 9f;
                 var rt = flyer.Root;
                 if (spool.Link != 0)
                 {
@@ -174,7 +174,7 @@ namespace KnittedPicture.Game
                     }
                     else
                     {
-                        Fx.LinkedFlight(_fx, firstPartner, rt, Palette.LinkPair(spool.Link), flight);
+                        if (!Tweens.Calm) { Fx.LinkedFlight(_fx, firstPartner, rt, Palette.LinkPair(spool.Link), flight); }
                     }
                 }
                 rt.position = from;
@@ -186,40 +186,30 @@ namespace KnittedPicture.Game
                     Object.Destroy(flyer.Root.gameObject);
                     _arriving.Remove(spool.Id);
                     SyncLoom();
+
+                    var slot = _slotViews[placed.Slot];
+                    if (slot == null || slot.SpoolId != spool.Id) { return; }
+                    var landed = slot.View.Root;
+                    if (!Tweens.Calm)
+                    {
+                        landed.localScale = new Vector3(1.12f, 0.88f, 1f);
+                        Tweens.Run(landed, 0.12f, t =>
+                        {
+                            landed.localScale = Vector3.Lerp(new Vector3(1.12f, 0.88f, 1f), Vector3.one, t);
+                        }, Ease.OutCubic, channel: 31);
+                    }
+                    Sfx.Play(Sound.Puff, 0.2f);
                 }
                 _flightCompletions[spool.Id] = Arrive;
-                Tweens.Run(rt, flight, t =>
+                Tweens.Run(rt, Tweens.Calm ? Mathf.Min(flight, 0.09f) : flight, t =>
                 {
-                    var e = Ease.OutCubic(t);
+                    var e = Ease.InOutCubic(t);
                     var u = 1f - e;
                     rt.position = Tweens.Calm ? Vector3.Lerp(from, target, e) : u * u * from + 2f * u * e * control + e * e * target;
-                    var size = Mathf.Lerp(1f, scale, t) * (Tweens.Calm ? 1f : 1f + 0.12f * Ease.Bump(t));
-                    var stretch = !Tweens.Calm && t < 0.22f ? 0.18f * Ease.Bump(t / 0.22f) : 0f;
-                    rt.localScale = new Vector3(size * (1f - stretch * 0.6f), size * (1f + stretch), 1f);
+                    var size = Mathf.Lerp(1f, scale, e);
+                    rt.localScale = new Vector3(size, size, 1f);
                     rt.localRotation = Tweens.Calm ? Quaternion.identity : Quaternion.Euler(0f, 0f, spin * Ease.Bump(t));
-                }, null, () =>
-                {
-                    if (_presentationDisposed || epoch != _presentationEpoch || !_flightCompletions.ContainsKey(spool.Id)) { return; }
-                    Arrive();
-                    var slot = _slotViews[placed.Slot];
-                    if (slot != null && slot.SpoolId == spool.Id)
-                    {
-                        var landed = slot.View.Root;
-                        // Посадка и вязка используют один канал: новый толчок продолжает текущую позу.
-                        Tweens.Kill(landed, 31);
-                        var landedScale = landed.localScale;
-                        Tweens.Run(landed, 0.34f, t =>
-                        {
-                            var j = Tweens.Calm ? 0f : Ease.Jolt(t);
-                            landed.localScale = Vector3.Lerp(landedScale, Vector3.one, t) + new Vector3(0.22f * j, -0.18f * j, 0f);
-                        }, null, () => landed.localScale = Vector3.one, channel: 31);
-                        Fx.Dust(_fx, target + new Vector3(0f, -SpoolSizeAt(placed.Slot) * 0.42f * _fx.lossyScale.x, 0f), _colors[spool.Color]);
-                        Haptics.Play(Haptic.Tap);
-
-                        // Тихий «пух» посадки: клубок мягко сел в лунку (высота чуть гуляет в самом Sfx).
-                        Sfx.Play(Sound.Puff, 0.2f);
-                    }
-                });
+                }, null, Arrive);
             }
 
             SyncLoom();
@@ -317,10 +307,11 @@ namespace KnittedPicture.Game
         private readonly Queue<(string Key, string Text)> _gameplayToasts = new Queue<(string Key, string Text)>();
         private readonly HashSet<string> _queuedGameplayKeys = new HashSet<string>();
         private float _nextGameplayToastAt;
+        private bool GameplayToastBusy => Time.unscaledTime < _nextGameplayToastAt;
 
         private void ShowNextGameplayToast()
         {
-            if (_gameplayToasts.Count == 0 || Time.unscaledTime < _nextGameplayToastAt || App.HasPopups || _ended || _failShown)
+            if (_gameplayToasts.Count == 0 || GameplayToastBusy || IntroSlotBusy || _introTipPending || App.HasPopups || _ended || _failShown)
             {
                 return;
             }
@@ -329,7 +320,7 @@ namespace KnittedPicture.Game
             _queuedGameplayKeys.Remove(tip.Key);
             _told.Add(tip.Key);
             App.Toast(tip.Text);
-            _nextGameplayToastAt = Time.unscaledTime + Mathf.Clamp(1.2f + tip.Text.Length * 0.025f, 1.9f, 3.6f) + 0.15f;
+            _nextGameplayToastAt = Time.unscaledTime + Mathf.Clamp(1.2f + tip.Text.Length * 0.025f, 1.9f, 3.6f) + 0.35f;
         }
 
         private void Deny(int column, int depth, RejectReason reason)

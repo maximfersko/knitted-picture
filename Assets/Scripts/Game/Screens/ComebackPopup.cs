@@ -14,18 +14,16 @@ namespace KnittedPicture.Game
     public sealed class ComebackPopup : Popup
     {
         public ComebackPopup(App app, Action? closed)
-            : base(app)
+            : base(app, menu: true)
         {
             Closed = closed;
             var progress = app.Progress;
             var rarity = progress.ComebackRarity;
 
             const float size = 110f;
-            YarnView.Aura(Card, rarity, CardWidth / 2f, Cursor + size / 2f, size * 0.85f);
+            YarnView.Aura(Card, rarity, CardWidth / 2f, Cursor + size / 2f, size * 0.85f, lite: true);
             var gift = Ui.Image(Card, "Gift", Art2.Gift, Color.white);
             Ui.PlaceCenter(gift.rectTransform, CardWidth / 2f, Cursor + size / 2f, size, size);
-            var giftRt = gift.rectTransform;
-            Tweens.Run(giftRt, 1.8f, t => giftRt.localRotation = Quaternion.Euler(0, 0, Mathf.Sin(t * Mathf.PI * 4f) * 6f * Ease.Bump(t)), null, null, 0.3f, true);
             Space(size + 8f);
             AddTitle(L.T("Посылка от бабушки"), 23);
             var days = progress.Data.comebackDays;
@@ -37,8 +35,7 @@ namespace KnittedPicture.Game
                 Rarities.Name(rarity > Rarity.Epic ? Rarity.Epic : rarity, Gender.Masculine), YarnCatalog.CoinsWord((range.Min + range.Max) / 2)), 13, 2);
             AddText(L.T("А следующая новая картинка начнётся с бесплатными бустерами"), 13, 2);
             Space(4f);
-            var open = AddPrimary(L.T("Открыть"));
-            Ui.Sheen((RectTransform)open.transform, Inner, 60f, 3.2f, 0.4f);
+            var open = AddMenuPrimary(L.T("Открыть"));
             open.OnClick(() =>
             {
                 var granted = progress.ClaimComeback(app.Random);
@@ -49,7 +46,7 @@ namespace KnittedPicture.Game
                 Close();
                 if (granted != null)
                 {
-                    app.ShowPopup(new RewardPopup(app, L.T("Посылка от бабушки"), Icon.Gift, granted.Value, after, Art2.Gift));
+                    app.ShowPopup(new RewardPopup(app, L.T("Посылка от бабушки"), Icon.Gift, granted.Value, after, Art2.Gift, menu: true));
                 }
                 else
                 {
@@ -67,7 +64,7 @@ namespace KnittedPicture.Game
     public sealed class FindsPopup : Popup
     {
         public FindsPopup(App app)
-            : base(app, bottomSheet: true)
+            : base(app, bottomSheet: true, menu: true)
         {
             var progress = app.Progress;
             var yarnFound = 0;
@@ -180,14 +177,14 @@ namespace KnittedPicture.Game
         private void YarnCell(App app, RectTransform content, YarnInfo yarn, float x, float y, float w)
         {
             var has = app.Progress.HasYarn(yarn.Id);
-            var cell = Ui.Box(content, "Yarn", 14, has ? Color.Lerp(RarityStyle.Soft(yarn.Rarity), Color.white, 0.4f) : Palette.Surface, true).rectTransform;
+            var cell = Ui.Box(content, "Yarn", 14, has ? Color.Lerp(RarityStyle.Soft(yarn.Rarity), Color.white, 0.4f) : MenuStyle.Surface, true).rectTransform;
             Ui.Place(cell, x, y, w, w);
             var ball = w * 0.66f;
             if (has)
             {
-                YarnView.Create(cell, yarn, w / 2f, w / 2f, ball, true);
+                YarnView.Create(cell, yarn, w / 2f, w / 2f, ball, true, animate: false);
                 var id = yarn.Id;
-                cell.gameObject.AddComponent<Tap>().OnClick(() => app.ShowPopup(new YarnCardPopup(app, id, () => { })));
+                cell.gameObject.AddComponent<Tap>().OnClick(() => app.ShowPopup(new YarnCardPopup(app, id, () => { }, menu: true)));
             }
             else
             {

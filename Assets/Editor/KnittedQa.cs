@@ -1,6 +1,7 @@
 #nullable enable
 
 using System.IO;
+using KnittedPicture.Game;
 using KnittedPicture.Game.Qa;
 using UnityEditor;
 using UnityEngine;
@@ -13,6 +14,12 @@ namespace KnittedPicture.Editor
     /// </summary>
     public static class KnittedQa
     {
+        [MenuItem("Knitted/QA/Тестовый режим")]
+        public static void OpenManualTest() => App.Instance?.OpenManualTestPanel();
+
+        [MenuItem("Knitted/QA/Тестовый режим", true)]
+        private static bool CanOpenManualTest() => EditorApplication.isPlaying && App.Instance != null;
+
         [MenuItem("Knitted/QA/Бот: 5 минут")]
         public static void Run5() => Run(5f);
 

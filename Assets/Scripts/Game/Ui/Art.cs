@@ -129,6 +129,8 @@ namespace KnittedPicture.Game
         /// </summary>
         public static Sprite FabricCell => Art2.Get("canvasTile", KnitRaster.CanvasTile);
 
+        public static Sprite MenuIcon(MenuGlyph glyph) => Art2.Get("menuIcon" + glyph, () => IconRaster.Menu(glyph));
+
         public static Sprite Icon(Icon icon) => Cached("icon" + icon, () => BuildIcon(icon));
 
         /// <summary>Мягкое круглое свечение: к краю плавно сходит на нет.</summary>

@@ -14,7 +14,7 @@ namespace KnittedPicture.Game
     public sealed class FramesPopup : Popup
     {
         public FramesPopup(App app)
-            : base(app, bottomSheet: true)
+            : base(app, bottomSheet: true, menu: true)
         {
             AddTitle(L.T("Рамки для альбома"), 24);
             Analytics.Event("offer_view", ("placement", "frames"));
@@ -75,17 +75,17 @@ namespace KnittedPicture.Game
                          (FrameSource.Season, L.T("Сезонные"), L.T("Финал «Вязального сезона» своего времени года")),
                      })
             {
-                Ui.Label(content, title, 17, Palette.Ink, 24, y, Inner, 24, true, TextAnchor.MiddleLeft);
+                Ui.Fit(Ui.Label(content, title, 17, MenuStyle.Ink, 24, y, Inner, 24, true, TextAnchor.MiddleLeft), 13);
                 y += 26f;
                 if (note.Length > 0)
                 {
-                    Ui.Fit(Ui.Label(content, note, 12, Palette.Ink3, 24, y, Inner, 18, false, TextAnchor.MiddleLeft), 9);
+                    Ui.Fit(Ui.Label(content, note, 12, MenuStyle.Quiet, 24, y, Inner, 18, false, TextAnchor.MiddleLeft), 9);
                     y += 22f;
                 }
 
                 y += 6f;
                 var index = 0;
-                var cellH = _preview + 100f;
+                var cellH = _preview + 104f;
                 foreach (var frame in AlbumFrames.All)
                 {
                     if (frame.Source != source)
@@ -100,7 +100,7 @@ namespace KnittedPicture.Game
                     {
                         Stagger(built++, 9, () =>
                         {
-                            if (version == _fillVersion)
+                            if (IsOpen && version == _fillVersion)
                             {
                                 Cell(app, _content, target, x, cy, _cellW, _preview, _sample);
                             }
@@ -140,32 +140,40 @@ namespace KnittedPicture.Game
             var owned = progress.FrameOwned(frame.Id);
             var selected = progress.SelectedFrame.Id == frame.Id;
 
-            // Образец: рамка со своим узором, в проёме — картинка; выбранная — в зелёном кольце.
-            var px = x + (w - preview) / 2f;
+            // Одинаковая работа на бумажной подложке позволяет сравнить рамки по форме и фактуре.
+            var cell = Ui.Box(parent, "FrameTile" + frame.Id, 10f, selected ? MenuStyle.Paper : MenuStyle.Surface).rectTransform;
+            Ui.Place(cell, x, y, w, preview + 104f);
+            var tile = Ui.Place(Ui.Node(cell, "Frame" + frame.Id), (w - preview) / 2f, 3f, preview, preview);
+            MiniPicture.Framed(tile, frame.Id, preview, sample, effects: false);
             if (selected)
             {
-                var ring = Ui.Image(parent, "Selected", Art.RoundRectOutline(16, 3), Palette.Primary);
-                ring.type = UnityEngine.UI.Image.Type.Sliced;
-                ring.pixelsPerUnitMultiplier = Art.Density;
-                Ui.Place(ring.rectTransform, px - 5f, y - 5f, preview + 10f, preview + 10f);
+                Ui.Outline(cell, 10f, MenuStyle.Accent, 1.5f);
+                var check = Ui.Image(cell, "Selected", Art.Circle, MenuStyle.Accent);
+                Ui.PlaceCenter(check.rectTransform, w - 11f, 12f, 16f, 16f);
+                Ui.IconImage(cell, Icon.Check, Color.white, w - 11f, 12f, 10f);
             }
 
-            var tile = Ui.Place(Ui.Node(parent, "Frame" + frame.Id), px, y, preview, preview);
-            MiniPicture.Framed(tile, frame.Id, preview, sample);
-            Ui.Fit(Ui.Label(parent, frame.Name, 13, Palette.Ink, x, y + preview + 8f, w, 18), 10);
-            RarityStyle.Chip(parent, frame.Rarity, x + w / 2f, y + preview + 38f, w - 4f);
+            Ui.Fit(Ui.Label(cell, frame.Name, 13, MenuStyle.Ink, 3f, preview + 8f, w - 6f, 18f), 10);
+            RarityStyle.Chip(cell, frame.Rarity, w / 2f, preview + 38f, w - 8f);
 
-            var by = y + preview + 56f;
-            const float bh = 34f;
+            var by = preview + 56f;
+            const float bh = 44f;
+            Tap ActionButton(string title, Color fill, Color shadow, Color ink)
+            {
+                var button = Ui.Card(cell, "FrameAction", 4f, by, w - 8f, bh, 8f, fill, shadow, 2f, true);
+                Ui.Fit(Ui.Label(button, title, 14f, ink, 3f, 0f, w - 14f, bh), 9);
+                return button.gameObject.AddComponent<Tap>();
+            }
+
             if (selected)
             {
-                Ui.Label(parent, L.T("Выбрана"), 13, Palette.Primary, x, by, w, bh);
+                Ui.Label(cell, L.T("Выбрана"), 13, MenuStyle.Accent, 0f, by, w, bh);
                 return;
             }
 
             if (owned)
             {
-                Ui.Button(parent, L.T("Выбрать"), x + 4f, by, w - 8f, bh, Palette.Surface, Palette.CardShadow, Palette.Ink, 14).OnClick(() =>
+                ActionButton(L.T("Выбрать"), MenuStyle.Paper, MenuStyle.Line, MenuStyle.Ink).OnClick(() =>
                 {
                     progress.SelectFrame(frame.Id);
                     app.Save();
@@ -178,18 +186,17 @@ namespace KnittedPicture.Game
             {
                 // Не продаётся: откуда она берётся.
                 var how = frame.Source == FrameSource.Season ? L.T("финал сезона") : L.F("все звёзды «{0}»", Collections.All[frame.Tag].Name);
-                var lockIcon = Ui.Image(parent, "Lock", Art.Icon(Icon.Lock), Palette.Ink3);
-                Ui.PlaceCenter(lockIcon.rectTransform, x + 14f, by + bh / 2f, 14, 14);
-                var label = Ui.Label(parent, how, 11, Palette.Ink3, x + 22f, by, w - 24f, bh, true, TextAnchor.MiddleLeft);
+                var lockIcon = Ui.Image(cell, "Lock", Art.Icon(Icon.Lock), MenuStyle.Quiet);
+                Ui.PlaceCenter(lockIcon.rectTransform, 14f, by + bh / 2f, 14, 14);
+                var label = Ui.Label(cell, how, 11, MenuStyle.Quiet, 24f, by, w - 28f, bh, true, TextAnchor.MiddleLeft);
                 label.lineSpacing = 0.85f;
                 Ui.Fit(label, 8);
                 return;
             }
 
             var affordable = progress.Coins >= frame.Price;
-            var buy = Ui.Button(parent, frame.Price.ToString(), x + 4f, by, w - 8f, bh,
-                affordable ? Palette.Coin : Palette.Track, affordable ? Palette.CoinShadow : Palette.CardShadow,
-                affordable ? Palette.CoinInk : Palette.Ink3, 14);
+            var buy = ActionButton(frame.Price.ToString(), affordable ? Palette.CoinSoft : MenuStyle.Paper,
+                MenuStyle.Line, affordable ? Palette.CoinInk : MenuStyle.Quiet);
             var buyLabel = Ui.Fit(buy.GetComponentInChildren<UnityEngine.UI.Text>(), 9);
             var priceText = buyLabel.text;
             var armed = false;

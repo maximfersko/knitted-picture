@@ -59,7 +59,6 @@ namespace KnittedPicture.Game
                 action();
             }
         }
-        private float _nextPerfectBurstAt;
 
         /// <summary>Ряд закрыт целиком — когда долетят нитки, по нему слева направо пробегает светлая волна.</summary>
         private void ShimmerClosedRows()
@@ -86,15 +85,14 @@ namespace KnittedPicture.Game
 
         /// <summary>Столбцы, изменённые шагом вязки: один набор на все шаги (их ~15 в секунду), без мусора.</summary>
         private readonly HashSet<int> _changed = new HashSet<int>();
-        /// <summary>Один толчок клубка за шаг, даже если толщина и соседство дали несколько петель.</summary>
-        private readonly HashSet<int> _wobbled = new HashSet<int>();
+        /// <summary>Клубки, которые уже отправили первую нить на полотно.</summary>
+        private readonly HashSet<int> _workingSpools = new HashSet<int>();
 
         private void Present(StepResult step)
         {
             var changed = _changed;
             changed.Clear();
-            _wobbled.Clear();
-            var rush = _tempo.Rush;
+            var playStitchSound = true;
             // Один короткий импульс на рабочий шаг, не на каждую петлю; Haptics ограничивает частоту.
             if (step.Stitches.Count > 0 || step.Completed.Count > 0)
             {
@@ -124,10 +122,11 @@ namespace KnittedPicture.Game
                 _pendingFlights++;
                 var serial = ++_issuedFlights;
 
-                // Нитка-клубочек летит от клубка к петле по дуге с хвостом; в «Разгоне» светится и крупнее.
-                var beadColor = rush ? Color.Lerp(color, Color.white, 0.12f) : color;
-                var beadSize = Mathf.Max(10f, _slotSpool * 0.28f) * (rush ? 1.25f : 1f);
-                Fx.Bead(_fx, from, to, beadColor, beadSize, BeadFlight, () =>
+                var first = _workingSpools.Add(stitch.SpoolId);
+                var sound = playStitchSound;
+                playStitchSound = false;
+                var beadSize = first ? 10f : 6f;
+                Fx.StitchThread(_fx, from, to, color, beadSize, Tweens.Calm ? 0.09f : BeadFlight, first, () =>
                 {
                     if (_presentationDisposed || epoch != _presentationEpoch)
                     {
@@ -136,8 +135,7 @@ namespace KnittedPicture.Game
                     _pendingFlights--;
                     if (_picture.Land(x, y))
                     {
-                        Fx.Sparkle(_fx, to, rush ? RushColor : color, rush ? 2 : 1, rush ? 18f : 12f);
-                        Sfx.Play(Sound.Stitch, 0.5f);
+                        if (sound) { Sfx.Play(Sound.Stitch, 0.45f); }
                         if (gold)
                         {
                             _pendingGold.Remove(key);
@@ -158,7 +156,7 @@ namespace KnittedPicture.Game
                     _rushCoinsPending++;
                 }
 
-                if (slot != null && _wobbled.Add(stitch.SpoolId))
+                if (slot != null && first)
                 {
                     Wobble(slot.View.Root);
                 }
@@ -168,42 +166,27 @@ namespace KnittedPicture.Game
 
             foreach (var done in step.Completed)
             {
+                _workingSpools.Remove(done.SpoolId);
                 var slot = _slotViews[done.Slot];
-                if (slot != null)
+                if (slot != null && done.Leftover > 0)
                 {
                     var at = Ui.WorldCenter(slot.View.Root);
-                    if (done.Leftover > 0)
+                    if (done.Unraveled)
                     {
-                        // Лишняя пряжа: цвет довязан, клубок уходит недовязанным.
-                        if (done.Unraveled)
-                        {
-                            Fx.LooseThreads(_fx, at, Palette.Fabric(slot.Color >= 0 ? _colors[slot.Color] : Palette.Ink3), _slotSpool, true);
-                        }
-                        else
-                        {
-                            Fx.Poof(_fx, at, Palette.Ink3, _slotSpool);
-                        }
-                        Fx.FloatText(_fx, at, done.Unraveled ? L.T("Пряжа распустилась") : L.T("лишняя пряжа"), Palette.Ink2, 14f);
+                        Fx.LooseThreads(_fx, at, Palette.Fabric(slot.Color >= 0 ? _colors[slot.Color] : Palette.Ink3), _slotSpool, true);
                     }
-                    else
-                    {
-                        var spoolColor = slot.Color >= 0 ? _colors[slot.Color] : Palette.Coin;
-                        if (done.Perfect && Time.unscaledTime >= _nextPerfectBurstAt)
-                        {
-                            _nextPerfectBurstAt = Time.unscaledTime + 0.28f;
-                            Fx.YarnBurst(_fx, at, Palette.Coin, spoolColor, _slotSpool * 1.15f);
-                        }
-                        else
-                        {
-                            Fx.Poof(_fx, at, spoolColor, _slotSpool * 1.3f);
-                        }
-                    }
+                    Fx.FloatText(_fx, at, done.Unraveled ? L.T("Пряжа распустилась") : L.T("лишняя пряжа"), Palette.Ink2, 14f);
                 }
+
+                AfterLandings(() =>
+                {
+                    ShowReleasedSlot(done.Slot, done.Perfect);
+                    if (done.TailSlot >= 0) { ShowReleasedSlot(done.TailSlot, done.Perfect); }
+                });
 
                 Sfx.Play(Sound.SpoolDone, done.Leftover > 0 ? 0.35f : 0.7f);
                 if (done.Perfect)
                 {
-                    Highlight(_slotFrames[done.Slot], Palette.CoinShadow);
                     if (_game.Mystery && _game.Status == GameStatus.Playing)
                     {
                         _mysteryPeekLeft = 2f;
@@ -505,6 +488,18 @@ namespace KnittedPicture.Game
             _nextRushCoinsAt = Time.unscaledTime + 0.9f;
         }
 
+        private void ShowReleasedSlot(int slot, bool perfect)
+        {
+            if (_game.Slots[slot] != null) { return; }
+            var color = perfect ? Palette.CoinShadow : Palette.Primary;
+            var ring = Outline(_slotFrames[slot], color);
+            var edge = ring.GetComponent<Image>();
+            Tweens.Run(edge, 0.32f, t =>
+            {
+                edge.color = Palette.WithAlpha(color, _game.Slots[slot] == null ? 0.75f * (1f - t) : 0f);
+            }, null, () => Object.Destroy(ring.gameObject));
+        }
+
         private void Wobble(RectTransform root)
         {
             if (Tweens.Calm)
@@ -517,8 +512,8 @@ namespace KnittedPicture.Game
             var scale = root.localScale;
             Tweens.Run(root, 0.12f, t =>
             {
-                root.localRotation = Quaternion.Lerp(rotation, Quaternion.identity, t) * Quaternion.Euler(0, 0, Mathf.Sin(t * Mathf.PI * 2f) * 9f);
-                root.localScale = Vector3.Lerp(scale, Vector3.one, t) * (1f + 0.06f * Ease.Bump(t));
+                root.localRotation = Quaternion.Lerp(rotation, Quaternion.identity, t) * Quaternion.Euler(0, 0, Mathf.Sin(t * Mathf.PI) * 4f);
+                root.localScale = Vector3.Lerp(scale, Vector3.one, t) * (1f + 0.03f * Ease.Bump(t));
             }, null, () =>
             {
                 root.localRotation = Quaternion.identity;

@@ -30,7 +30,7 @@ namespace KnittedPicture.Game
     /// Точка входа: сервисы, холст под безопасную зону экрана, переходы между экранами,
     /// всплывающие окна и тосты.
     /// </summary>
-    public sealed class App : MonoBehaviour
+    public sealed partial class App : MonoBehaviour
     {
         /// <summary>Ширина макета; на широких экранах контент не шире MaxWidth.</summary>
         private const float DesignWidth = 390f;
@@ -50,6 +50,7 @@ namespace KnittedPicture.Game
         private readonly List<Popup> _popups = new List<Popup>();
         private CanvasScaler? _scaler;
         private RectTransform? _canvas;
+        private RectTransform? _launchSplash;
         private RectTransform? _frame;
         private RectTransform? _popupLayer;
         private ScreenView? _screen;
@@ -130,9 +131,11 @@ namespace KnittedPicture.Game
             }
 
             var token = BeginPurchase();
+            var purchaseService = Purchases;
             Purchases.Buy(StoreConfig.NoAdsProduct, result =>
             {
                 EndPurchase(token);
+                if (Purchases != purchaseService) { return; }
                 Analytics.Event("purchase", ("product", StoreConfig.NoAdsProduct), ("ok", result == BuyResult.Ok), ("result", result.ToString()));
                 switch (result)
                 {
@@ -148,7 +151,8 @@ namespace KnittedPicture.Game
                         var support = StoreLinks.Support(this) != null;
                         ShowPopup(new InfoPopup(this, L.T("Покупка не прошла"),
                             support ? L.T("Проверь интернет и способ оплаты. Если деньги списались, тапни «Восстановить покупки» или напиши нам")
-                                : L.T("Проверь интернет и способ оплаты. Если деньги списались, тапни «Восстановить покупки»"), support));
+                                : L.T("Проверь интернет и способ оплаты. Если деньги списались, тапни «Восстановить покупки»"), support,
+                            menu: !(_screen is GameScreen || _screen is WinScreen || _screen is IntroScreen)));
                         break;
                 }
 
@@ -174,6 +178,7 @@ namespace KnittedPicture.Game
                 token = BeginPurchase();
             }
 
+            var purchaseService = Purchases;
             Purchases.Restore((result, owned) =>
             {
                 if (tell)
@@ -181,6 +186,7 @@ namespace KnittedPicture.Game
                     EndPurchase(token);
                 }
 
+                if (Purchases != purchaseService) { return; }
                 var noAds = System.Linq.Enumerable.Contains(owned, StoreConfig.NoAdsProduct);
                 if (noAds && !Progress.Data.adsRemoved)
                 {
@@ -426,9 +432,9 @@ namespace KnittedPicture.Game
                 StartFirstRun();
             }
 
-            // Заставка поверх всего: нитка сматывается в клубок, пока в фоне рисуются клубки.
-            Splash.Show(_canvas!, Palette.Ground);
-            Unsettle(2.2f);
+            var (splash, duration) = Splash.Show(_canvas!, Frame);
+            _launchSplash = splash;
+            Unsettle(duration);
         }
 
         /// <summary>
@@ -492,7 +498,7 @@ namespace KnittedPicture.Game
                 Rebuild();
             }
 
-            if (BackPressed())
+            if (BackPressed() && _launchSplash == null)
             {
                 OnBack();
             }
@@ -502,6 +508,10 @@ namespace KnittedPicture.Game
                 // После сворачивания первый кадр может прийти с огромным шагом времени — не даём ему
                 // разом съесть таймер моли или сжечь комбо.
                 _screen?.Tick(Mathf.Min(Time.unscaledDeltaTime, 0.1f));
+            }
+            else if (_popups[_popups.Count - 1] is DailyGiftPopup gift)
+            {
+                gift.RefreshIfChanged();
             }
 
             _screen?.StepDeferred();
@@ -537,6 +547,12 @@ namespace KnittedPicture.Game
 
         private void OnApplicationPause(bool paused)
         {
+            if (ManualTestActive)
+            {
+                if (paused) { (_screen as GameScreen)?.AutoPause(); }
+                return;
+            }
+
             if (paused)
             {
                 TrackBackground();
@@ -581,7 +597,7 @@ namespace KnittedPicture.Game
 
         private void OnApplicationQuit()
         {
-            if (!SaveStore.WasCleared)
+            if (!ManualTestActive && !SaveStore.WasCleared)
             {
                 Save();
                 Reminders.Schedule(Progress, Today);
@@ -590,7 +606,7 @@ namespace KnittedPicture.Game
 
         private void OnApplicationFocus(bool focused)
         {
-            if (focused && Progress != null && SaveStore.WasCleared)
+            if (focused && !ManualTestActive && Progress != null && SaveStore.WasCleared)
             {
                 ResetProgress();
             }
@@ -598,7 +614,7 @@ namespace KnittedPicture.Game
 
         public void Save()
         {
-            if (Progress == null)
+            if (Progress == null || ManualTestActive)
             {
                 return;
             }
@@ -615,7 +631,7 @@ namespace KnittedPicture.Game
 
         public void ShowHome()
         {
-            Show(() => new HomeScreen(this));
+            Show(() => new HomeScreen(this, (_screen as HomeScreen)?.SelectedLevel ?? 0));
             Funnel(FunnelStep.FirstHome);
 
             // Новый день наступил, пока игра была свёрнута посреди уровня или окна: подарок встречает на главной.
@@ -669,7 +685,6 @@ namespace KnittedPicture.Game
                 return;
             }
 
-            HomeScreen.ResetCarousel();
             var level = Levels.Get(levelId);
             var intro = Progress.TakeBoosterIntro(levelId);
             var attempt = Progress.NextAttempt(levelId);
@@ -771,7 +786,8 @@ namespace KnittedPicture.Game
             if (granted != null)
             {
                 var streak = Progress.PatternStreak(Today);
-                ShowPopup(new RewardPopup(this, streak > 1 ? L.F("Узор дня · {0} дн. подряд", streak) : L.T("Узор дня"), Icon.Star, granted.Value, ShowHome));
+                ShowPopup(new RewardPopup(this, streak > 1 ? L.F("Узор дня · {0} дн. подряд", streak) : L.T("Узор дня"),
+                    Icon.Star, granted.Value, ShowHome, menu: true));
             }
             else
             {
@@ -782,7 +798,7 @@ namespace KnittedPicture.Game
         public void OnLevelWon(LevelData level, int stars, LevelStats stats)
         {
             // Разрешение на напоминания спрашиваем после третьей картинки: игрок уже понял, зачем возвращаться.
-            if (!Progress.Data.remindersAsked && Progress.Data.completed.Count >= 2)
+            if (!ManualTestActive && !Progress.Data.remindersAsked && Progress.Data.completed.Count >= 2)
             {
                 Progress.Data.remindersAsked = true;
                 Reminders.AskPermission();
@@ -927,12 +943,11 @@ namespace KnittedPicture.Game
 
             _rewardedUntil = DateTime.UtcNow.AddSeconds(RewardedTimeout);
             var token = ++_rewardedToken;
+            var progressAtRequest = Progress;
             Ads.ShowRewarded(placement, result =>
             {
-                if (token == _rewardedToken)
-                {
-                    _rewardedUntil = DateTime.MinValue;
-                }
+                if (token != _rewardedToken || Progress != progressAtRequest) { return; }
+                _rewardedUntil = DateTime.MinValue;
 
                 switch (result)
                 {
@@ -1053,24 +1068,12 @@ namespace KnittedPicture.Game
         {
             Progress.Data.language = language;
             Save();
-
-            // Весь интерфейс строится заново. Чтобы не было рывков (шторка уезжает, главная пересобирается,
-            // шторка выезжает снова), экран на мгновение закрывается заливкой цвета фона: под ней всё
-            // перестраивается без видимых анимаций, и заливка мягко уходит.
-            var cover = Ui.Image(_canvas!, "LanguageCover", null, _background != null ? _background.color : Palette.Ground, true);
-            Ui.Stretch(cover.rectTransform);
-            cover.transform.SetAsLastSibling();
-            var group = cover.gameObject.AddComponent<CanvasGroup>();
-            group.alpha = 0f;
-            Tweens.Fade(group, 0f, 1f, 0.16f, () =>
-            {
-                L.Set(LanguageFor(language));
-                CloseAllPopups();
-                ShowHome();
-                ShowPopup(new SettingsPopup(this, true));
-                cover.transform.SetAsLastSibling();
-                Tweens.Fade(group, 1f, 0f, 0.28f, () => Destroy(cover.gameObject), 0.35f);
-            });
+            L.Set(LanguageFor(language));
+            // Текущий экран и одна новая шторка строятся в одном кадре. Предыдущие строки
+            // сразу покидают стек окон и не могут принять ещё одно касание или «Назад».
+            CloseAllPopups();
+            RefreshScreen();
+            ShowPopup(new SettingsPopup(this, true));
         }
 
         /// <summary>
@@ -1113,6 +1116,13 @@ namespace KnittedPicture.Game
         /// </summary>
         public void ResetProgress()
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || KNITTED_QA
+            if (ManualTestActive)
+            {
+                ResetManualTest();
+                return;
+            }
+#endif
             CloseAllPopups();
             // Настройки, покупка и ответ про рекламу — не игровой прогресс: после сброса они остаются,
             // и переключатели в настройках показывают то, что действительно работает.
@@ -1123,7 +1133,6 @@ namespace KnittedPicture.Game
             Music.Enabled = Progress.Data.musicOn;
             Haptics.Enabled = Progress.Data.hapticsOn;
             Comfort.Apply(Progress.Data);
-            HomeScreen.ResetCarousel();
             SaveStore.Save(Progress.Data);
             StartFirstRun();
         }
@@ -1207,6 +1216,10 @@ namespace KnittedPicture.Game
             var old = _screen;
             _route = route;
             _screen = route();
+            if (_screen.UsesMenuStyle)
+            {
+                SetGround(MenuStyle.Linen);
+            }
 
             // Тот же экран перестраивается (главная после награды, перезапуск уровня) — мгновенно, без мигания;
             // другой — старый гаснет под новым, а новый проявляется, и его блоки всплывают волной.

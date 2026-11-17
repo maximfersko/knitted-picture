@@ -30,7 +30,6 @@ namespace KnittedPicture.Game
         private readonly UnityEngine.UI.Text[] _tabLabels;
         private RectTransform _strip = null!;
         private RectTransform _indicator = null!;
-        private RectTransform _indicatorShadow = null!;
         private float _tabW;
         private float _pos;
         private float _speed;
@@ -39,7 +38,7 @@ namespace KnittedPicture.Game
         private int _axis;
 
         public CollectionsScreen(App app, CollectionsTab tab)
-            : base(app, "Collections")
+            : base(app, "Collections", menu: true)
         {
             _tab = tab;
 
@@ -53,9 +52,11 @@ namespace KnittedPicture.Game
             _target = Mathf.Max(0, System.Array.IndexOf(_pages, tab));
             _pos = _target;
 
-            // Крупный заголовок раздела слева, как на верхних экранах iOS и Android; «назад» не нужен — есть вкладки.
-            Ui.Label(Root, yarn ? L.T("Пряжа") : L.T("Альбом"), 28, Palette.Ink, 20, 8, W - 160, 44, true, TextAnchor.MiddleLeft);
-            Ui.CoinPill(Root, app.Progress.Coins, W - 16, 8);
+            MenuStyle.Backdrop(Root);
+            var coins = Ui.CoinPill(Root, app.Progress.Coins, W - 20, 8, menu: true);
+            var coinsRoot = (RectTransform)coins.rectTransform.parent;
+            Ui.Fit(Ui.Label(Root, yarn ? L.T("Пряжа") : L.T("Альбом"), 28, MenuStyle.Ink, 20, 8,
+                W - coinsRoot.sizeDelta.x - 52f, 44, true, TextAnchor.MiddleLeft), 19);
             if (_pages.Length > 1)
             {
                 BuildTabs();
@@ -68,7 +69,12 @@ namespace KnittedPicture.Game
 
         public override void Tick(float dt)
         {
-            if (!_dragging)
+            if (!_dragging && Tweens.Calm)
+            {
+                _pos = _target;
+                _speed = 0f;
+            }
+            else if (!_dragging)
             {
                 // Пружина: бросок пальцем переходит в движение, у страницы — мягкий перелёт и успокоение.
                 Springs.Step(ref _pos, ref _speed, _target, dt);
@@ -87,7 +93,7 @@ namespace KnittedPicture.Game
         }
 
         /// <summary>
-        /// Три вкладки — лентой рядом, как карусель на главной: лента едет за пальцем и плавно
+        /// Страницы — лентой рядом: лента едет за пальцем и плавно
         /// доводится до ближайшей вкладки, на крайних — туго, без зацикливания.
         /// </summary>
         private void BuildPages()
@@ -204,7 +210,6 @@ namespace KnittedPicture.Game
             _target = index;
         }
 
-        /// <summary>Лента, «перетекающая» плашка активной вкладки и цвет подписей — по текущей позиции.</summary>
         /// <summary>Положение ленты, которое уже показано на экране.</summary>
         private float _appliedPos = float.NaN;
 
@@ -217,52 +222,36 @@ namespace KnittedPicture.Game
                 return;
             }
 
-            // Перетекание: передний край плашки уходит к соседней вкладке раньше, задний догоняет позже.
             var p = Mathf.Clamp(_pos, 0f, _titles.Length - 1);
-            var i0 = Mathf.Min(Mathf.FloorToInt(p), _titles.Length - 2);
-            var t = p - i0;
-            var x0 = 20f + i0 * _tabW;
-            var x1 = 20f + (i0 + 1) * _tabW;
-            var head = Mathf.Lerp(x0, x1, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 0.6f)));
-            var tail = Mathf.Lerp(x0, x1, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t - 0.4f) / 0.6f)));
-            var left = Mathf.Min(head, tail);
-            var width = Mathf.Max(head, tail) - left + _tabW;
-            _indicator.anchoredPosition = new Vector2(left, -(TabsY + 4));
-            _indicator.sizeDelta = new Vector2(width, 36);
-            _indicatorShadow.anchoredPosition = new Vector2(left, -(TabsY + 6));
-            _indicatorShadow.sizeDelta = new Vector2(width, 36);
+            _indicator.anchoredPosition = new Vector2(20f + (p + 0.16f) * _tabW, -(TabsY + 42f));
 
             for (var i = 0; i < _tabLabels.Length; i++)
             {
                 var near = 1f - Mathf.Clamp01(Mathf.Abs(i - _pos));
-                _tabLabels[i].color = Color.Lerp(Palette.Ink2, Palette.Ink, near);
+                _tabLabels[i].color = Color.Lerp(MenuStyle.Quiet, MenuStyle.Accent, near);
             }
         }
 
         private void BuildTabs()
         {
-            // Подложка вкладок темнее фона, активная вкладка — белая плашка с тенью, она перетекает при листании.
-            var track = Ui.Box(Root, "Tabs", 22, Palette.LoomBg);
-            Ui.Place(track.rectTransform, 16, TabsY, W - 32, 44);
-            Ui.Outline(track.rectTransform, 22, Palette.Line, 1.5f);
-            _tabW = (W - 32 - 8) / _titles.Length;
-            _indicatorShadow = Ui.Box(Root, "TabShadow", 18, Palette.CardShadow).rectTransform;
-            Ui.Place(_indicatorShadow, 20, TabsY + 6, _tabW, 36);
-            _indicator = Ui.Box(Root, "TabActive", 18, Palette.Card).rectTransform;
-            Ui.Place(_indicator, 20, TabsY + 4, _tabW, 36);
+            MenuStyle.Rule(Root, 20f, TabsY + 43f, W - 40f);
+            _tabW = (W - 40f) / _titles.Length;
+            _indicator = Ui.Box(Root, "TabActive", 1, MenuStyle.Accent).rectTransform;
+            Ui.Place(_indicator, 20f, TabsY + 42f, _tabW * 0.68f, 2f);
 
             for (var i = 0; i < _titles.Length; i++)
             {
                 var x = 20f + i * _tabW;
                 var face = Ui.Box(Root, "Tab" + i, 18, Color.clear, true);
-                Ui.Place(face.rectTransform, x, TabsY + 4, _tabW, 36);
-                // С бейджем подпись сдвигается влево и ужимается: точка не закрывает «Достижения» на узком экране.
+                Ui.Place(face.rectTransform, x, TabsY, _tabW, 44f);
                 var pending = Pending(_pages[i]);
-                var labelW = pending > 0 ? _tabW - 22f : _tabW;
-                _tabLabels[i] = Ui.Fit(Ui.Label(face.rectTransform, _titles[i], 15, Palette.Ink2, 0, 0, labelW, 36), 11);
+                var labelW = pending > 0 ? _tabW - 24f : _tabW;
+                _tabLabels[i] = Ui.Fit(Ui.Label(face.rectTransform, _titles[i], 15, MenuStyle.Quiet, 0, 0, labelW, 42f), 11);
                 if (pending > 0)
                 {
-                    Ui.Badge(face.rectTransform, _tabW - 12, 6, pending, App.PendingSlide == 0);
+                    var badge = Ui.Box(face.rectTransform, "Badge", 9, MenuStyle.Accent);
+                    Ui.PlaceCenter(badge.rectTransform, _tabW - 12f, 21f, 18f, 18f);
+                    Ui.Fit(Ui.Label(badge.rectTransform, pending.ToString(), 11, Color.white, 0, 0, 18, 18), 9);
                 }
 
                 var index = i;
@@ -316,59 +305,34 @@ namespace KnittedPicture.Game
             }
 
             App.Save();
-            App.ShowPopup(new RewardPopup(App, title, icon, granted.Value, () => App.ShowCollections(tab), art));
+            App.ShowPopup(new RewardPopup(App, title, icon, granted.Value, () => App.ShowCollections(tab), art, menu: true));
         }
     }
 
-    /// <summary>
-    /// Полоска награды внизу карточки: прогресс с подписью, «Забрать» (золотая рамка) или «Награда получена».
-    /// Одна на главной, в альбоме и в пряже.
-    /// </summary>
+    /// <summary>Полоска награды в коллекциях картинок и пряжи.</summary>
     public static class RewardStrip
     {
+        /// <summary>Награда между коллекциями: итог, прогресс или одна кнопка получения.</summary>
         public static void Build(RectTransform parent, float x, float y, float w, string text, float fraction, bool canClaim, bool claimed,
             string readyText, System.Action claim)
         {
-            var bar = Ui.Box(parent, "Reward", 16, canClaim ? Palette.CoinSoft : Palette.Surface).rectTransform;
-            Ui.Place(bar, x, y, w, 48);
-            Ui.Outline(bar, 16, canClaim ? Palette.Coin : Palette.Line, canClaim ? 2f : 1.5f);
-            var iconBack = Ui.Image(bar, "IconBack", Art.Circle, claimed ? Palette.PrimarySoft : Palette.CoinSoft);
-            Ui.PlaceCenter(iconBack.rectTransform, 26, 24, 34, 34);
-            if (claimed)
-            {
-                Ui.IconImage(bar, Icon.Check, Palette.Primary, 26, 24, 18);
-            }
-            else
-            {
-                // Подарок-иллюстрация; когда можно забрать — потряхивается, будто внутри что-то есть.
-                var gift = Ui.Image(bar, "Gift", Art2.Gift, Color.white);
-                var giftRt = gift.rectTransform;
-                Ui.PlaceCenter(giftRt, 26, 23, 30, 30);
-                if (canClaim)
-                {
-                    Tweens.Run(giftRt, 2f, t =>
-                    {
-                        var shake = t < 0.4f ? Ease.Jolt(t / 0.4f) : 0f;
-                        giftRt.localRotation = Quaternion.Euler(0f, 0f, 12f * shake);
-                        giftRt.localScale = Vector3.one * (1f + 0.08f * Mathf.Abs(shake));
-                    }, null, null, 0f, true);
-                }
-            }
+            var row = Ui.Place(Ui.Node(parent, "Reward"), x, y, w, 48f);
+            MenuStyle.Rule(row, 0, 0, w);
+            Ui.IconImage(row, claimed ? Icon.Check : Icon.Gift, MenuStyle.Accent, 15, 24, 21);
             if (canClaim)
             {
-                Ui.Fit(Ui.Label(bar, readyText, 14, Palette.Ink, 50, 12, w - 160, 24, true, TextAnchor.MiddleLeft), 10);
-                var claimButton = Ui.Button(bar, L.T("Забрать"), w - 100, 6, 92, 36, Palette.Primary, Palette.PrimaryShadow, Color.white, 15);
-                claimButton.OnClick(claim);
-                Ui.Sheen((RectTransform)claimButton.transform, 92f, 36f, 3.2f, 0.6f);
+                const float claimW = 100f;
+                Ui.Fit(Ui.Label(row, readyText, 14, MenuStyle.Ink, 34, 0, w - claimW - 46f, 48f, true, TextAnchor.MiddleLeft), 11);
+                Ui.Button(row, L.T("Забрать"), w - claimW, 2, claimW, 44f, MenuStyle.Accent, MenuStyle.AccentShadow, Color.white, 15).OnClick(claim);
             }
             else if (claimed)
             {
-                Ui.Label(bar, L.T("Награда получена"), 14, Palette.Ink2, 50, 0, w - 60, 48, true, TextAnchor.MiddleLeft);
+                Ui.Fit(Ui.Label(row, L.T("Награда получена"), 14, MenuStyle.Quiet, 34, 0, w - 34, 48f, true, TextAnchor.MiddleLeft), 11);
             }
             else
             {
-                Ui.Fit(Ui.Label(bar, text, 12, Palette.Ink2, 50, 6, w - 60, 18, false, TextAnchor.MiddleLeft), 9);
-                Ui.ProgressBar(bar, 50, 30, w - 64, 7, fraction, Palette.Primary);
+                Ui.Fit(Ui.Label(row, text, 13, MenuStyle.Quiet, 34, 3, w - 34, 25f, false, TextAnchor.MiddleLeft), 10);
+                Ui.ProgressBar(row, 34, 33, w - 34, 5, fraction, MenuStyle.Accent);
             }
         }
     }
@@ -397,7 +361,7 @@ namespace KnittedPicture.Game
             app.Save();
             if (granted != null)
             {
-                app.ShowPopup(new RewardPopup(app, Collections.All[index].Name, Icon.Album, granted.Value, refresh, Art2.Medal(BadgeArt.Shelf, true)));
+                app.ShowPopup(new RewardPopup(app, Collections.All[index].Name, Icon.Album, granted.Value, refresh, Art2.Medal(BadgeArt.Shelf, true), menu: true));
             }
         }
     }

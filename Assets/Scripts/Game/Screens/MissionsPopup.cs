@@ -13,21 +13,21 @@ namespace KnittedPicture.Game
     public sealed class MissionsPopup : Popup
     {
         public MissionsPopup(App app, Action changed)
-            : base(app)
+            : base(app, menu: true)
         {
             var progress = app.Progress;
             var today = app.Today;
-            AddIcon(Icon.Check, Palette.Primary, Palette.PrimarySoft, 64);
+            AddIcon(Icon.Check, MenuStyle.Accent, MenuStyle.Surface, 64);
             AddTitle(L.T("Задания дня"), 24);
 
             var missions = progress.Missions(today);
             for (var i = 0; i < missions.Count; i++)
             {
                 var m = missions[i];
-                var row = Ui.Box(Card, "Mission", 16, m.Done ? Palette.PrimarySoft : Palette.Surface).rectTransform;
+                var row = Ui.Box(Card, "Mission", 16, m.Done ? MenuStyle.Paper : MenuStyle.Surface).rectTransform;
                 Ui.Place(row, 24, Cursor, Inner, 58);
-                Ui.Outline(row, 16, m.Done ? Palette.Primary : Palette.Line, m.Done ? 2f : 1.5f);
-                var mark = Ui.Image(row, "Mark", Art.Circle, m.Done ? Palette.Primary : Palette.Card);
+                Ui.Outline(row, 16, MenuStyle.Line, 1.5f);
+                var mark = Ui.Image(row, "Mark", Art.Circle, m.Done ? MenuStyle.Accent : MenuStyle.Paper);
                 Ui.PlaceCenter(mark.rectTransform, 26, 29, 30, 30);
                 if (m.Done)
                 {
@@ -35,21 +35,21 @@ namespace KnittedPicture.Game
                 }
                 else
                 {
-                    Ui.Outline(mark.rectTransform, 15, Palette.Line, 1.5f);
-                    Ui.Label(row, (i + 1).ToString(), 14, Palette.Ink2, 11, 14, 30, 30);
+                    Ui.Outline(mark.rectTransform, 15, MenuStyle.Line, 1.5f);
+                    Ui.Label(row, (i + 1).ToString(), 14, MenuStyle.Quiet, 11, 14, 30, 30);
                 }
 
-                Ui.Fit(Ui.Label(row, m.Text, 14, Palette.Ink, 52, 8, Inner - 52 - 64, 22, true, TextAnchor.MiddleLeft), 10);
-                Ui.ProgressBar(row, 52, 36, Inner - 52 - 74, 7, (float)m.Value / m.Target, m.Done ? Palette.Primary : Palette.Link);
-                Ui.Label(row, $"{m.Value}/{m.Target}", 13, m.Done ? Palette.Primary : Palette.Ink2, Inner - 70, 0, 58, 58, true, TextAnchor.MiddleRight);
+                Ui.Fit(Ui.Label(row, m.Text, 14, MenuStyle.Ink, 52, 8, Inner - 52 - 64, 22, true, TextAnchor.MiddleLeft), 10);
+                Ui.ProgressBar(row, 52, 36, Inner - 52 - 74, 7, (float)m.Value / m.Target, MenuStyle.Accent);
+                Ui.Label(row, $"{m.Value}/{m.Target}", 13, m.Done ? MenuStyle.Accent : MenuStyle.Quiet, Inner - 70, 0, 58, 58, true, TextAnchor.MiddleRight);
                 Space(66f);
             }
 
             // Награда за все три: монеты и бустер.
             var reward = progress.MissionsReward(today);
-            var box = Ui.Box(Card, "Reward", 16, Palette.CoinSoft).rectTransform;
+            var box = Ui.Box(Card, "Reward", 12, MenuStyle.Surface).rectTransform;
             Ui.Place(box, 24, Cursor + 2f, Inner, 44);
-            Ui.Outline(box, 16, Palette.Coin, 1.5f);
+            MenuStyle.Rule(box, 10f, 1f, Inner - 20f);
             Ui.Label(box, L.T("За все три:"), 14, Palette.Ink2, 14, 0, 110, 44, true, TextAnchor.MiddleLeft);
             var coinsLabel = Ui.Label(box, "+" + reward.Coins, 16, Palette.Ink, 124, 0, 60, 44, true, TextAnchor.MiddleLeft);
             coinsLabel.horizontalOverflow = HorizontalWrapMode.Overflow;
@@ -57,9 +57,9 @@ namespace KnittedPicture.Game
             if (reward.Booster != null)
             {
                 var bx = 124 + coinsLabel.preferredWidth + 46f;
-                var circle = Ui.Image(box, "Booster", Art.Circle, Palette.PrimarySoft);
+                var circle = Ui.Image(box, "Booster", Art.Circle, MenuStyle.Paper);
                 Ui.PlaceCenter(circle.rectTransform, bx, 22, 28, 28);
-                Ui.IconImage(box, BoosterInfo.Icon(reward.Booster.Value), Palette.Primary, bx, 22, 16);
+                Ui.IconImage(box, BoosterInfo.Icon(reward.Booster.Value), MenuStyle.Accent, bx, 22, 16);
             }
 
             Space(58f);
@@ -74,7 +74,7 @@ namespace KnittedPicture.Game
                     Close();
                     if (granted != null)
                     {
-                        app.ShowPopup(new RewardPopup(app, L.T("Задания дня"), Icon.Check, granted.Value, changed));
+                        app.ShowPopup(new RewardPopup(app, L.T("Задания дня"), Icon.Check, granted.Value, changed, menu: true));
                     }
                 });
             }

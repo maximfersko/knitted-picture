@@ -1,88 +1,106 @@
 #nullable enable
 
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace KnittedPicture.Game
 {
-    /// <summary>
-    /// Заставка при запуске: нитка по спирали сматывается в клубок, клубок с поворотом вырастает и пружинит,
-    /// под ним проявляется название; затем заставка растворяется, открывая главную. Около 1,8 с —
-    /// за это время в фоне дорисовываются клубки. Держится поверх окон (подарок дня откроется под ней).
-    /// «Меньше движения» — просто клубок и название с мягким исчезновением.
-    /// </summary>
+    /// <summary>Северное сияние в пяльцах проявляется по рядам поверх первого экрана.</summary>
     public static class Splash
     {
-        public static void Show(RectTransform canvas, Color ground)
+        private const string Brand = "Knitglow";
+
+        public static (RectTransform Root, float Duration) Show(RectTransform canvas, RectTransform safeFrame)
         {
-            var root = Ui.Stretch(Ui.Node(canvas, "Splash"));
-            var group = root.gameObject.AddComponent<CanvasGroup>();
-            Ui.Stretch(Ui.Image(root, "Back", null, ground, true).rectTransform);
-            var center = Ui.Node(root, "Center");
-            center.anchorMin = center.anchorMax = new Vector2(0.5f, 0.55f);
-            center.pivot = new Vector2(0.5f, 0.5f);
-            center.sizeDelta = Vector2.zero;
+            var root = Ui.Layer(Ui.Stretch(Ui.Node(canvas, "Splash")), true);
+            var group = Ui.Group(root);
+            MenuStyle.Backdrop(root);
+            Ui.Stretch(Ui.Image(root, "InputShield", null, Color.clear, true).rectTransform);
 
-            var yarn = Palette.Hex("#3C78D8");
-            var ball = Ui.Image(center, "Ball", Art2.YarnBall(yarn), Color.white).rectTransform;
-            ball.anchorMin = ball.anchorMax = new Vector2(0.5f, 0.5f);
-            ball.sizeDelta = new Vector2(112f, 112f);
-            ball.anchoredPosition = Vector2.zero;
+            var composition = Ui.Node(root, "Knitglow");
+            composition.anchorMin = composition.anchorMax = Vector2.zero;
+            composition.pivot = new Vector2(0.5f, 0.5f);
+            const float diameter = 244f;
+            const float hoopWidth = diameter * 384f / 314f;
+            const float hoopHeight = diameter * 400f / 314f;
+            composition.sizeDelta = new Vector2(344f, hoopHeight + 82f);
+            var cx = composition.sizeDelta.x / 2f;
+            var cy = hoopHeight * 0.53f;
 
-            var title = Ui.Label(center, L.T("Вязаная картинка"), 30, Palette.Ink);
-            var titleRt = title.rectTransform;
-            titleRt.anchorMin = titleRt.anchorMax = new Vector2(0.5f, 0.5f);
-            titleRt.sizeDelta = new Vector2(340f, 44f);
-            titleRt.anchoredPosition = new Vector2(0f, -96f);
-            var titleGroup = title.gameObject.AddComponent<CanvasGroup>();
+            var shadow = Ui.Image(composition, "Shadow", Art.Glow, Palette.WithAlpha(MenuStyle.Ink, 0.28f));
+            Ui.PlaceCenter(shadow.rectTransform, cx + 3f, cy + diameter * 0.48f, hoopWidth, diameter * 0.23f);
+            var cloth = Ui.Image(composition, "Cloth", Art.Circle, Color.white);
+            var clothRoot = Ui.PlaceCenter(cloth.rectTransform, cx, cy, diameter, diameter);
+            cloth.gameObject.AddComponent<Mask>().showMaskGraphic = false;
+            var linen = Ui.Stretch(Ui.Node(clothRoot, "Canvas")).gameObject.AddComponent<RawImage>();
+            linen.texture = Art2.Linen;
+            linen.uvRect = new Rect(0f, 0f, 6f, 6f);
+            linen.color = MenuStyle.Surface;
+            linen.raycastTarget = false;
 
-            const int dots = 22;
-            var thread = new RectTransform[dots];
-            for (var i = 0; i < dots; i++)
-            {
-                var dot = Ui.Image(center, "Thread", Art.Circle, Color.Lerp(yarn, Color.white, 0.15f)).rectTransform;
-                dot.anchorMin = dot.anchorMax = new Vector2(0.5f, 0.5f);
-                dot.sizeDelta = Vector2.one * 9f;
-                thread[i] = dot;
-            }
+            var texture = Art2.Texture(SplashRaster.Landscape(), 0f);
+            var work = Ui.Node(clothRoot, "Landscape").gameObject.AddComponent<RawImage>();
+            work.texture = texture;
+            work.raycastTarget = false;
 
+            var glint = Ui.Image(clothRoot, "Light", Art.Glow, Color.clear);
+            var glintRoot = Ui.PlaceCenter(glint.rectTransform, -diameter, diameter / 2f, diameter * 0.4f, diameter * 1.5f);
+            glintRoot.localRotation = Quaternion.Euler(0f, 0f, -20f);
+            var hoop = Ui.Image(composition, "Hoop", Art2.Hoop, Color.white);
+            Ui.PlaceCenter(hoop.rectTransform, cx, cy - hoopHeight * 0.03f, hoopWidth, hoopHeight);
+
+            var title = Ui.Fit(Ui.Label(composition, Brand, 36f, MenuStyle.Ink, 0f, hoopHeight + 20f,
+                composition.sizeDelta.x, 52f), 24);
+            var titleGroup = Ui.Group(title.rectTransform);
             var calm = Tweens.Calm;
-            const float wind = 0.9f;
-            const float total = 1.75f;
-            Tweens.Run(root, total, t =>
-            {
-                root.SetAsLastSibling();
-                var time = t * total;
+            var duration = calm ? 0.55f : 1.5f;
+            var shownRows = -1;
 
-                // Нитка: точки по спирали, каждая со своим отставанием, тянутся к центру и исчезают в клубке.
-                for (var i = 0; i < dots; i++)
+            void Render(float time)
+            {
+                var safeSize = safeFrame.rect.size;
+                composition.anchoredPosition = safeFrame.anchoredPosition + safeSize / 2f;
+                var scale = Mathf.Min(1f, Mathf.Min((safeSize.x - 16f) / composition.sizeDelta.x,
+                    (safeSize.y - 16f) / composition.sizeDelta.y));
+                composition.localScale = Vector3.one * Mathf.Max(0.01f, scale);
+
+                var visible = calm ? SplashRaster.Side : Mathf.Clamp(Mathf.FloorToInt((time - 0.04f) * SplashRaster.Side / 0.77f), 0, SplashRaster.Side);
+                if (visible != shownRows)
                 {
-                    var k = Mathf.Clamp01(time / wind - i * 0.025f);
-                    var radius = Mathf.Lerp(150f, 0f, Ease.InOutCubic(k));
-                    var angle = (i * 0.42f + k * 4.2f) * Mathf.PI;
-                    thread[i].anchoredPosition = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius;
-                    thread[i].gameObject.SetActive(!calm && k < 0.97f);
+                    shownRows = visible;
+                    var fraction = visible / (float)SplashRaster.Side;
+                    work.uvRect = new Rect(0f, 0f, 1f, fraction);
+                    Ui.Place(work.rectTransform, 0f, diameter * (1f - fraction), diameter, diameter * fraction);
                 }
 
-                // Клубок растёт по мере намотки, с поворотом, в конце пружинит.
-                var grow = calm ? 1f : Mathf.Clamp01(time / wind);
-                var spring = calm || time < wind ? 0f : Ease.Jolt(Mathf.Clamp01((time - wind) / 0.4f));
-                ball.localScale = Vector3.one * (Mathf.Lerp(0.15f, 1f, Ease.OutCubic(grow)) * (1f + 0.12f * spring));
-                ball.localRotation = Quaternion.Euler(0f, 0f, calm ? 0f : -200f * (1f - Ease.OutCubic(grow)));
+                if (!calm)
+                {
+                    var light = Mathf.Clamp01((time - 0.83f) / 0.31f);
+                    glintRoot.anchoredPosition = new Vector2(Mathf.Lerp(-0.32f, 1.32f, light) * diameter, -diameter / 2f);
+                    glint.color = Palette.WithAlpha(MenuStyle.Paper, 0.28f * Mathf.Sin(light * Mathf.PI));
+                }
 
-                // Название проявляется и чуть поднимается после намотки.
-                var show = Mathf.Clamp01((time - (calm ? 0.1f : 0.75f)) / 0.4f);
-                titleGroup.alpha = show;
-                titleRt.anchoredPosition = new Vector2(0f, -96f + 10f * (1f - Ease.OutCubic(show)) * (calm ? 0f : 1f));
+                titleGroup.alpha = calm ? 1f : Ease.OutCubic(Mathf.Clamp01((time - 0.67f) / 0.26f));
+                var fadeStart = calm ? 0.30f : 1.19f;
+                group.alpha = 1f - Ease.InOutCubic(Mathf.Clamp01((time - fadeStart) / (duration - fadeStart)));
+            }
+
+            Render(0f);
+            Tweens.Run(root, duration, t =>
+            {
+                if (root.GetSiblingIndex() != canvas.childCount - 1)
+                {
+                    root.SetAsLastSibling();
+                }
+
+                Render(t * duration);
             }, null, () =>
             {
                 group.blocksRaycasts = false;
-                Tweens.Run(group, 0.35f, t =>
-                {
-                    root.SetAsLastSibling();
-                    group.alpha = 1f - t;
-                    center.localScale = Vector3.one * (1f + (calm ? 0f : 0.06f * t));
-                }, Ease.InOutCubic, () => Object.Destroy(root.gameObject));
+                UnityEngine.Object.Destroy(texture);
+                UnityEngine.Object.Destroy(root.gameObject);
             });
+            return (root, duration);
         }
     }
 }

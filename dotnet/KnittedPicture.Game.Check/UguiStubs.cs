@@ -176,11 +176,17 @@ namespace UnityEngine.UI
 
         public RectTransform rectTransform => (RectTransform)transform;
 
+        public Canvas canvas { get; }
+
         public virtual Material material { get; set; }
 
         public virtual Texture mainTexture => null;
 
         public virtual void SetVerticesDirty()
+        {
+        }
+
+        public virtual void SetMaterialDirty()
         {
         }
 
@@ -331,6 +337,15 @@ namespace UnityEngine.UI
         public float scrollSensitivity { get; set; }
 
         public float verticalNormalizedPosition { get; set; }
+
+        public virtual void StopMovement()
+        {
+        }
+    }
+
+    public class Mask : UIBehaviour
+    {
+        public bool showMaskGraphic { get; set; }
     }
 
     public class RectMask2D : UIBehaviour

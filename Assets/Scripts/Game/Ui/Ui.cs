@@ -391,23 +391,23 @@ namespace KnittedPicture.Game
         /// Кнопка «i» в кружке: по тапу — короткая справка. Подробности не загромождают экран.
         /// Зона касания не меньше 44×44 pt (для крупного значка size + 14), видимый кружок остаётся своего размера.
         /// </summary>
-        public static Tap InfoButton(RectTransform parent, float cx, float cy, string title, string text, float size = 26f)
+        public static Tap InfoButton(RectTransform parent, float cx, float cy, string title, string text, float size = 26f, bool menu = false)
         {
             var zone = Mathf.Max(44f, size + 14f);
             var root = PlaceCenter(Node(parent, "Info"), cx, cy, zone, zone);
             var hit = Image(root, "Hit", null, Color.clear, true);
             Stretch(hit.rectTransform);
-            var circle = Image(root, "Back", Art.Circle, Palette.Surface);
+            var circle = Image(root, "Back", Art.Circle, menu ? MenuStyle.Surface : Palette.Surface);
             PlaceCenter(circle.rectTransform, zone / 2f, zone / 2f, size, size);
-            Outline(circle.rectTransform, size / 2f, Palette.Line, 1.5f);
-            IconImage(root, Icon.Info, Palette.Ink2, zone / 2f, zone / 2f, size * 0.7f);
+            Outline(circle.rectTransform, size / 2f, menu ? MenuStyle.Line : Palette.Line, 1.5f);
+            IconImage(root, Icon.Info, menu ? MenuStyle.Quiet : Palette.Ink2, zone / 2f, zone / 2f, size * 0.7f);
             var tap = root.gameObject.AddComponent<Tap>();
             tap.OnClick(() =>
             {
                 var app = App.Instance;
                 if (app != null)
                 {
-                    app.ShowPopup(new InfoPopup(app, title, text));
+                    app.ShowPopup(new InfoPopup(app, title, text, menu: menu));
                 }
             });
             return tap;
@@ -509,10 +509,10 @@ namespace KnittedPicture.Game
         /// <summary>Круглая белая кнопка с иконкой (пауза, настройки, назад).</summary>
         /// <param name="onCard">Кнопка лежит на белой карточке или окне: тогда она залита светло-серым
         /// и без тени, иначе белый круг сливается с белым фоном.</param>
-        public static Tap RoundButton(RectTransform parent, Icon icon, float x, float y, float size = 44f, bool onCard = false)
+        public static Tap RoundButton(RectTransform parent, Icon icon, float x, float y, float size = 44f, bool onCard = false, bool menu = false)
         {
             var root = Place(Node(parent, "Round" + icon), x, y, size, size);
-            if (!onCard)
+            if (!onCard && !menu)
             {
                 // Мягкая тень, как у карточек: жёсткий серый круг со сдвигом вниз выглядел второй кнопкой.
                 var blur = Mathf.Clamp(size * 0.18f, 4f, 9f);
@@ -522,9 +522,9 @@ namespace KnittedPicture.Game
                 Place(shadow.rectTransform, -blur, 2f - blur * 0.6f, size + 2f * blur, size + 2f * blur);
             }
 
-            var face = Image(root, "Face", Art.SoftDisc, onCard ? Palette.ButtonFill : Palette.Card, true);
+            var face = Image(root, "Face", Art.SoftDisc, menu ? MenuStyle.Surface : onCard ? Palette.ButtonFill : Palette.Card, true);
             Place(face.rectTransform, 0, 0, size, size);
-            IconImage(root, icon, Palette.Ink, size / 2f, size / 2f, size * 0.45f);
+            IconImage(root, icon, menu ? MenuStyle.Ink : Palette.Ink, size / 2f, size / 2f, size * 0.45f);
             return root.gameObject.AddComponent<Tap>();
         }
 
@@ -532,17 +532,17 @@ namespace KnittedPicture.Game
         /// Пилюля с монетами. widthFor — сумма, под число цифр которой считается ширина (по умолчанию coins): когда счётчик
         /// будет расти (награда, удвоение), пилюля сразу широкая, и её левый край не уезжает вместе с цифрами.
         /// </summary>
-        public static Text CoinPill(RectTransform parent, int coins, float rightX, float y, int? widthFor = null)
+        public static Text CoinPill(RectTransform parent, int coins, float rightX, float y, int? widthFor = null, bool menu = false)
         {
             // Ширина — по числу цифр: монета и число стоят рядом, без пустоты справа.
             var digits = Mathf.Max(3, Mathf.Max(coins, widthFor ?? coins).ToString().Length);
             var w = 12f + 26f + 6f + digits * 10f + 12f;
-            var root = Card(parent, "Coins", rightX - w, y, w, 44, 22, Palette.Card, Palette.CardShadow, 2f);
+            var root = Card(parent, "Coins", rightX - w, y, w, 44, 22, menu ? MenuStyle.Paper : Palette.Card, Palette.CardShadow, menu ? 0f : 2f);
             Coin(root, 25, 22, 26);
             // Монеты, которые ещё летят в счётчик, прибавятся по прилёту (см. App.FlyCoins).
             var app = App.Instance;
             var shown = app != null ? coins - app.CoinsInFlight : coins;
-            var label = Label(root, shown.ToString(), 17, Palette.Ink, 44, 0, w - 50, 44, true, TextAnchor.MiddleLeft);
+            var label = Label(root, shown.ToString(), 17, menu ? MenuStyle.Ink : Palette.Ink, 44, 0, w - 50, 44, true, TextAnchor.MiddleLeft);
             label.horizontalOverflow = HorizontalWrapMode.Overflow;
             if (app != null)
             {
@@ -553,9 +553,9 @@ namespace KnittedPicture.Game
         }
 
         /// <summary>Полоса прогресса: фон и заливка, возвращает заливку.</summary>
-        public static RectTransform ProgressBar(RectTransform parent, float x, float y, float w, float h, float value, Color fill)
+        public static RectTransform ProgressBar(RectTransform parent, float x, float y, float w, float h, float value, Color fill, Color? trackColor = null)
         {
-            var track = Box(parent, "Track", h / 2f, Palette.Track);
+            var track = Box(parent, "Track", h / 2f, trackColor ?? Palette.Track);
             Place(track.rectTransform, x, y, w, h);
             var bar = Box(track.rectTransform, "Fill", h / 2f, fill);
             Place(bar.rectTransform, 0, 0, Mathf.Max(h, w * Mathf.Clamp01(value)), h);
