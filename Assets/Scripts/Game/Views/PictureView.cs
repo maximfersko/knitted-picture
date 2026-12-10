@@ -86,7 +86,6 @@ namespace KnittedPicture.Game
                 for (var x = 0; x < game.Width; x++)
                 {
                     var image = Ui.Image(Root, "Cell", Art.FabricCell, Color.white);
-                    // Опора в центре клетки: петля впрыгивает и качается вокруг своей середины.
                     Ui.PlaceCenter(image.rectTransform, x * _step + cell / 2f, y * _step + cell / 2f, cell, cell);
                     _cells[y * game.Width + x] = image;
 
@@ -461,22 +460,23 @@ namespace KnittedPicture.Game
             var image = _cells[y * _game.Width + x];
             SetTextile(image, x, y);
             image.color = _colors[_game.ColorAt(x, y)];
-            // Петля «впрыгивает»: из маленькой с перелётом, с поворотом-покачиванием и вспышкой цвета.
             var color = _colors[_game.ColorAt(x, y)];
             var rt = image.rectTransform;
-            var tilt = (x + y) % 2 == 0 ? 2.5f : -2.5f;
             Tweens.Kill(rt, CellChannel);
+            rt.localScale = Vector3.one;
+            rt.localRotation = Quaternion.identity;
             _animating.Add(Key(x, y));
             Tweens.Run(rt, 0.26f, t =>
             {
-                rt.localScale = Tweens.Calm ? Vector3.one : Vector3.one * Mathf.Lerp(0.88f, 1f, Ease.OutCubic(t));
-                rt.localRotation = Tweens.Calm ? Quaternion.identity : Quaternion.Euler(0f, 0f, tilt * (1f - t) * Mathf.Cos(t * Mathf.PI * 2f));
-                image.color = Color.Lerp(Color.Lerp(color, Color.white, 0.18f), color, t);
+                image.color = Color.Lerp(Color.Lerp(color, Color.white, Tweens.Calm ? 0f : 0.14f), color, t);
+                var gloss = _glosses[Key(x, y)];
+                if (gloss.enabled) { gloss.color = Palette.WithAlpha(Color.white, t); }
             }, null, () =>
             {
                 rt.localScale = Vector3.one;
                 rt.localRotation = Quaternion.identity;
                 image.color = color;
+                _glosses[Key(x, y)].color = Color.white;
                 _animating.Remove(Key(x, y));
             }, channel: CellChannel);
 
@@ -764,7 +764,7 @@ namespace KnittedPicture.Game
         {
             vh.Clear();
             if (_shown == null) { return; }
-            var thickness = 0.85f / Mathf.Max(0.001f, Mathf.Abs(rectTransform.lossyScale.x));
+            var thickness = 0.52f / Mathf.Max(0.001f, Mathf.Abs(rectTransform.lossyScale.x));
             for (var y = 0; y < _height; y++)
             for (var x = 0; x < _width; x++)
             {

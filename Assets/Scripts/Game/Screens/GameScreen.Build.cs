@@ -189,38 +189,47 @@ namespace KnittedPicture.Game
             }
         }
 
+        private const float CanvasInset = 19f;
+        private const float CanvasMargin = 2f * CanvasInset;
         private static Texture2D? _pictureRailArt;
         private static Texture2D? _pictureStrapArt;
         private static Texture2D? _queuePocketArt;
+        private static Texture2D? _queuePocketLip;
 
         private void BuildPicture()
         {
             var availH = _loomY - 10f - _top;
             var footer = _game.Band > 0 ? 48f : 26f;
-            var step = Mathf.Min((W - 2 * Pad - 16f) / _game.Width, (availH - 16f - footer) / _game.Height, App.Tablet ? 46f : 42f);
+            var step = Mathf.Min((W - 2 * Pad - CanvasMargin) / _game.Width,
+                (availH - CanvasMargin - footer) / _game.Height, App.Tablet ? 46f : 42f);
+            var screenScale = Mathf.Abs(Root.lossyScale.x);
+            if (screenScale > 0f && step * screenScale >= 1f)
+            {
+                step = Mathf.Floor(step * screenScale) / screenScale;
+            }
             const float gap = 0f;
             var cell = step - gap;
             var gridW = _game.Width * step - gap;
             var gridH = _game.Height * step - gap;
-            var cardW = gridW + 16f;
-            var cardH = gridH + 16f + footer;
+            var cardW = gridW + CanvasMargin;
+            var cardH = gridH + CanvasMargin + footer;
             var y = _top + Mathf.Max(0f, (availH - cardH) / 2f);
 
             _pictureCard = Ui.Layer(Ui.Card(Root, "PictureCard", (W - cardW) / 2f, y, cardW, cardH, 14, Palette.WorkshopPaper, Palette.CardShadow, 0.5f), true);
             BuildStretchedCanvas(gridW, gridH);
             _picture = new PictureView(_pictureCard, _game, _colors, cell, gap);
-            Ui.Place(_picture.Root, 8, 8, gridW, gridH);
+            Ui.Place(_picture.Root, CanvasInset, CanvasInset, gridW, gridH);
 
-            _progressWidth = cardW - 16f - (_game.Band > 0 ? 52f : 0f);
+            _progressWidth = gridW - (_game.Band > 0 ? 52f : 0f);
             var bar = Ui.Box(_pictureCard, "ProgressTrack", 4, Palette.Track);
-            Ui.Place(bar.rectTransform, 8, 8 + gridH + (footer - 8f) / 2f, _progressWidth, 8);
+            Ui.Place(bar.rectTransform, CanvasInset, CanvasMargin + gridH + (footer - 8f) / 2f, _progressWidth, 8);
             _progressFill = Ui.Box(bar.rectTransform, "Fill", 4, Palette.Primary).rectTransform;
             Ui.Place(_progressFill, 0, 0, 8, 8);
-            _progressText = Ui.Label(_pictureCard, "0%", 13, Palette.Ink2, 8, 8 + gridH + 5, 44, 24, true, TextAnchor.MiddleRight);
+            _progressText = Ui.Label(_pictureCard, "0%", 13, Palette.Ink2, CanvasInset, CanvasMargin + gridH + 5, 44, 24, true, TextAnchor.MiddleRight);
             if (_game.Band > 0)
             {
                 var help = Ui.Box(_pictureCard, "TensionHelp", 22f, Palette.ButtonFill);
-                Ui.Place(help.rectTransform, cardW - 48f, gridH + 8f, 44f, 44f);
+                Ui.Place(help.rectTransform, cardW - CanvasInset - 44f, gridH + CanvasMargin, 44f, 44f);
                 help.raycastTarget = true;
                 Ui.Label(help.rectTransform, "?", 20, Palette.Ink2, 0, 0, 44, 44, true, TextAnchor.MiddleCenter);
                 help.gameObject.AddComponent<Tap>().OnClick(() => ShowTensionTip(help.rectTransform));
@@ -237,34 +246,60 @@ namespace KnittedPicture.Game
                 return;
             }
 
-            var frame = Ui.Place(Ui.Node(_pictureCard, "CanvasTension"), 0f, 0f, gridW + 16f, gridH + 16f);
-            var border = Ui.Box(frame, "CanvasSelvedge", 10f, Palette.Hex("#E4CAA7"));
-            Ui.Place(border.rectTransform, 1f, 1f, gridW + 14f, gridH + 14f);
-            Ui.Outline(border.rectTransform, 10f, Palette.Hex("#EED9B9"), 1f);
+            var w = gridW + CanvasMargin;
+            var h = gridH + CanvasMargin;
+            var frame = Ui.Place(Ui.Node(_pictureCard, "CanvasTension"), 0f, 0f, w, h);
+            var recess = Ui.Box(frame, "Recess", 10f, Palette.Hex("#AD8863"));
+            Ui.Place(recess.rectTransform, 3f, 3f, w - 6f, h - 6f);
+            var well = Ui.Box(frame, "WellShadow", 8f, Palette.Hex("#8D6B4D"));
+            Ui.Place(well.rectTransform, 7f, 7f, w - 14f, h - 14f);
+            var shadow = Ui.Box(frame, "ClothShadow", 7f, Palette.Hex("#765538"));
+            Ui.Place(shadow.rectTransform, 12f, 13.5f, w - 24f, h - 24f);
+            var border = Ui.Box(frame, "CanvasSelvedge", 7f, Palette.Hex("#EAD0A8"));
+            Ui.Place(border.rectTransform, 12f, 12f, w - 24f, h - 24f);
+            var lining = Ui.Box(frame, "CanvasLining", 5f, Palette.Hex("#F3DFC0"));
+            Ui.Place(lining.rectTransform, 14f, 14f, w - 28f, h - 28f);
 
-            const float edge = 4f;
-            const float railThickness = 6f;
-            var centerX = edge + gridW / 2f + edge;
-            var centerY = edge + gridH / 2f + edge;
-            PlaceFieldDecor(frame, "RailTop", _pictureRailArt, centerX, edge, gridW + 7f, railThickness);
-            PlaceFieldDecor(frame, "RailBottom", _pictureRailArt, centerX, gridH + 12f, gridW + 7f, railThickness);
-            PlaceFieldDecor(frame, "RailLeft", _pictureRailArt, edge, centerY, gridH + 7f, railThickness, true);
-            PlaceFieldDecor(frame, "RailRight", _pictureRailArt, gridW + 12f, centerY, gridH + 7f, railThickness, true);
+            const float rail = 6f;
+            const float strap = 10f;
+            PlaceFieldDecor(frame, "RailTop", _pictureRailArt, w / 2f, rail, w - 7f, 7f);
+            PlaceFieldDecor(frame, "RailBottom", _pictureRailArt, w / 2f, h - rail, w - 7f, 7f);
+            PlaceFieldDecor(frame, "RailLeft", _pictureRailArt, rail, h / 2f, h - 7f, 7f, true);
+            PlaceFieldDecor(frame, "RailRight", _pictureRailArt, w - rail, h / 2f, h - 7f, 7f, true);
 
+            StitchHem(frame, w, h, false);
+            StitchHem(frame, w, h, true);
             var across = Mathf.Clamp(Mathf.RoundToInt(gridW / 53f), 2, 7);
             var down = Mathf.Clamp(Mathf.RoundToInt(gridH / 53f), 2, 7);
             for (var i = 0; i < across; i++)
             {
-                var x = 8f + gridW * (i + 0.5f) / across;
-                PlaceFieldDecor(frame, "StrapTop", _pictureStrapArt, x, 5f, 12f, 11f);
-                PlaceFieldDecor(frame, "StrapBottom", _pictureStrapArt, x, gridH + 11f, 12f, 11f);
+                var x = CanvasInset + gridW * (i + 0.5f) / across;
+                PlaceFieldDecor(frame, "StrapTop", _pictureStrapArt, x, strap, 11f, 17f);
+                PlaceFieldDecor(frame, "StrapBottom", _pictureStrapArt, x, h - strap, 11f, 17f);
             }
 
             for (var i = 0; i < down; i++)
             {
-                var y = 8f + gridH * (i + 0.5f) / down;
-                PlaceFieldDecor(frame, "StrapLeft", _pictureStrapArt, 5f, y, 12f, 11f, true);
-                PlaceFieldDecor(frame, "StrapRight", _pictureStrapArt, gridW + 11f, y, 12f, 11f, true);
+                var y = CanvasInset + gridH * (i + 0.5f) / down;
+                PlaceFieldDecor(frame, "StrapLeft", _pictureStrapArt, strap, y, 11f, 17f, true);
+                PlaceFieldDecor(frame, "StrapRight", _pictureStrapArt, w - strap, y, 11f, 17f, true);
+            }
+        }
+
+        private static void StitchHem(RectTransform frame, float w, float h, bool vertical)
+        {
+            var span = (vertical ? h : w) - 2f * CanvasInset;
+            var count = Mathf.Clamp(Mathf.RoundToInt(span / 9f), 3, 50);
+            for (var i = 0; i < count; i++)
+            {
+                var along = CanvasInset + span * (i + 0.5f) / count;
+                for (var side = 0; side < 2; side++)
+                {
+                    var across = side == 0 ? 16.5f : (vertical ? w : h) - 16.5f;
+                    var thread = Ui.Box(frame, "HemStitch", 1f, Palette.Hex("#FFF0D3"));
+                    Ui.PlaceCenter(thread.rectTransform, vertical ? across : along, vertical ? along : across,
+                        vertical ? 1.3f : 5f, vertical ? 5f : 1.3f);
+                }
             }
         }
 
@@ -399,6 +434,21 @@ namespace KnittedPicture.Game
             }
 
             _fieldContent = Ui.Stretch(Ui.Node(card, "Content"));
+            _queuePocketLip ??= Resources.Load<Texture2D>("FieldCraft/pocket_lip");
+            if (_queuePocketLip != null && _colW > 4f)
+            {
+                var fronts = Ui.Stretch(Ui.Node(card, "PocketFronts"));
+                var height = _spoolSize * 0.31f + 2f;
+                for (var column = 0; column < _game.ColumnCount; column++)
+                {
+                    for (var depth = 0; depth < VisibleRows; depth++)
+                    {
+                        var (x, y) = FieldPosition(column, depth);
+                        PlaceFieldDecor(fronts, "PocketLip", _queuePocketLip, x,
+                            y + _spoolSize * 0.30f + height / 2f, _colW - 8f, height);
+                    }
+                }
+            }
         }
 
         private void BuildBoosters()

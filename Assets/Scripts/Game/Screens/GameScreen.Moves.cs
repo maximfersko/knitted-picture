@@ -163,8 +163,12 @@ namespace KnittedPicture.Game
 
                 // Полёт к центру лунки и короткая посадка на той же позиции.
                 var lift = 30f * _fx.lossyScale.y;
-                var control = (from + target) / 2f + new Vector3(0f, lift, 0f);
-                var spin = (target.x > from.x ? -1f : 1f) * 9f;
+                var direction = target.x > from.x ? -1f : 1f;
+                var rollOut = placed.Depth == 0 && _queuePocketLip != null && flight >= 0.16f;
+                var exit = rollOut ? from + new Vector3(-direction * _spoolSize * 0.12f * _fx.lossyScale.x,
+                    _spoolSize * 0.26f * _fx.lossyScale.y, 0f) : from;
+                var control = (exit + target) / 2f + new Vector3(0f, lift, 0f);
+                const float rollPhase = 0.26f;
                 var rt = flyer.Root;
                 if (spool.Link != 0)
                 {
@@ -203,12 +207,29 @@ namespace KnittedPicture.Game
                 _flightCompletions[spool.Id] = Arrive;
                 Tweens.Run(rt, Tweens.Calm ? Mathf.Min(flight, 0.09f) : flight, t =>
                 {
-                    var e = Ease.InOutCubic(t);
+                    if (Tweens.Calm)
+                    {
+                        rt.position = Vector3.Lerp(from, target, t);
+                        rt.localScale = Vector3.one * Mathf.Lerp(1f, scale, t);
+                        return;
+                    }
+
+                    if (rollOut && t < rollPhase)
+                    {
+                        var roll = Ease.OutCubic(t / rollPhase);
+                        rt.position = Vector3.Lerp(from, exit, roll);
+                        rt.localRotation = Quaternion.Euler(0f, 0f, direction * 82f * roll);
+                        return;
+                    }
+
+                    var travel = rollOut ? (t - rollPhase) / (1f - rollPhase) : t;
+                    var e = Ease.InOutCubic(travel);
                     var u = 1f - e;
-                    rt.position = Tweens.Calm ? Vector3.Lerp(from, target, e) : u * u * from + 2f * u * e * control + e * e * target;
+                    rt.position = u * u * exit + 2f * u * e * control + e * e * target;
                     var size = Mathf.Lerp(1f, scale, e);
                     rt.localScale = new Vector3(size, size, 1f);
-                    rt.localRotation = Tweens.Calm ? Quaternion.identity : Quaternion.Euler(0f, 0f, spin * Ease.Bump(t));
+                    var angle = rollOut ? Mathf.Lerp(82f, 180f, e) : 9f * Ease.Bump(travel);
+                    rt.localRotation = Quaternion.Euler(0f, 0f, direction * angle);
                 }, null, Arrive);
             }
 
