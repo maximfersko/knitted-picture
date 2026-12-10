@@ -127,16 +127,9 @@ namespace KnittedPicture.Game
                 layout.TitleH), 18);
 
             var hoopRoot = Ui.PlaceCenter(Ui.Node(Root, "Hoop"), W / 2f, hoopY + hoop / 2f, hoop, hoop);
-            // Пяльцы: кремовая ткань, на ней вязаная миниатюра петлями, сверху деревянный обруч с латунным винтом.
-            var cloth = Ui.Image(hoopRoot, "Cloth", Art.Circle, Palette.Hex("#FBF5EA"));
-            Ui.PlaceCenter(cloth.rectTransform, hoop / 2f, hoop / 2f, hoop - 6, hoop - 6);
-
-            // Картинка проявляется так же, как вязалась (змейкой по рядам); тап по ней (во время показа домотать до конца,
-            // потом показать снова) и кнопка «смотреть» показывают снова. Ткань тап не ловит: её зона закрывала бы кнопку ▶.
-            var aspect = (float)level.width / Mathf.Max(1, level.height);
-            var shortSide = Mathf.Min(aspect, 1f / aspect);
-            // Внутренняя кромка растра — примерно 0,90 диаметра пялец; оставляем запас по диагонали.
-            var imageSize = (hoop * 0.86f) / Mathf.Sqrt(1f + shortSide * shortSide);
+            var mount = MiniPicture.Framed(hoopRoot, app.Progress.SelectedFrame.Id, hoop, null, effects: false);
+            mount.raycastTarget = false;
+            var imageSize = hoop * FrameRaster.Opening;
             var replay = KnitReplay.Create(hoopRoot, level, hoop / 2f, hoop / 2f, imageSize);
             replay.Celebrate = false;
             void ReplayAgain()
@@ -148,8 +141,6 @@ namespace KnittedPicture.Game
             }
 
             replay.IdleTap = ReplayAgain;
-            var ring = Ui.Image(hoopRoot, "Hoop", Art2.Hoop, Color.white);
-            Ui.PlaceCenter(ring.rectTransform, hoop / 2f, hoop / 2f - hoop * 0.035f, hoop * 1.12f, hoop * 1.12f * 400f / 384f);
 
             // Кнопка «посмотреть, как вязалось» у правого нижнего края пялец; на малых пяльцах (меньше 140) — справа от них
             // на уровне центра. Звёзды ниже (hoopY + hoop + 10), «Домой» и монеты выше, поэтому ни с чем не пересекается.

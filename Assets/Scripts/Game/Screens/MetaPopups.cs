@@ -358,7 +358,7 @@ namespace KnittedPicture.Game
             var ink = Palette.Ink;
             var quiet = Palette.Ink2;
             var frame = Ui.Card(Card, "Frame", 24, top, pic, pic, 14, Palette.Surface, Palette.CardShadow, 3f, true);
-            MiniPicture.Create(frame, level, pic / 2f, pic / 2f, pic - 18f);
+            MiniPicture.Framed(frame, progress.SelectedFrame.Id, pic, level, effects: false);
 
             // Карточка открывается только у пройденных уровней (картинка готова): тап по ней — крупный просмотр «как вязалось»
             // поверх этой карточки. В углу значок «играть», чтобы тап не оставался тайной.

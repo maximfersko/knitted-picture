@@ -33,7 +33,7 @@ namespace KnittedPicture.Game
             if (!Textures.TryGetValue(key, out var texture) || texture == null)
             {
                 if (hero) { TrimHero(); }
-                texture = Art.PictureTexture(level, done: !faded, maxSize: hero ? 512 : 128);
+                texture = Art.PictureTexture(level, done: !faded, maxSize: hero ? 512 : 224, artwork: true);
                 Textures[key] = texture;
             }
 
@@ -166,36 +166,32 @@ namespace KnittedPicture.Game
             Ui.Stretch(Ui.Image(root, "Hit", null, Color.clear, true).rectTransform);
             var center = size / 2f;
             var frame = App.Instance != null ? App.Instance.Progress.SelectedFrame.Id : 0;
-            if (state == TileState.Done && frame != 0)
+            if (state == TileState.Done)
             {
                 Framed(root, frame, size, level, effects: effects, lite: true);
             }
             else
             {
                 var locked = state == TileState.Locked;
-                var cloth = Ui.Image(root, "Cloth", Art.Circle, locked ? MenuStyle.Surface : MenuStyle.Paper);
-                Ui.PlaceCenter(cloth.rectTransform, center, center, size * 0.81f, size * 0.81f);
+                var mount = Framed(root, 0, size, null, effects: false);
+                mount.color = locked ? Palette.WithAlpha(Color.white, 0.55f) : Color.white;
                 if (locked)
                 {
                     if (!level.mystery)
                     {
-                        Silhouette(root, level, center, center, size * 0.54f, Palette.WithAlpha(MenuStyle.Quiet, 0.25f));
+                        Silhouette(root, level, center, center, size * 0.59f, Palette.WithAlpha(MenuStyle.Quiet, 0.24f));
                     }
 
                     Ui.Lock(root, MenuStyle.Quiet, center, center, size * 0.25f);
                 }
+                else if (!level.mystery)
+                {
+                    Create(root, level, center, center, size * FrameRaster.Opening, faded: true);
+                }
                 else
                 {
-                    var current = state == TileState.Current;
-                    Create(root, level, center, center, size * 0.54f, faded: current);
-                    if (current && level.mystery)
-                    {
-                        Ui.Label(root, "?", size * 0.33f, MenuStyle.Accent, 0, 0, size, size);
-                    }
+                    Ui.Label(root, "?", size * 0.33f, MenuStyle.Accent, 0, 0, size, size);
                 }
-
-                var hoop = Ui.Image(root, "Hoop", Art2.Hoop, locked ? Palette.WithAlpha(Color.white, 0.38f) : Color.white);
-                Ui.PlaceCenter(hoop.rectTransform, center, center - size * 0.032f, size, size * 400f / 384f);
             }
 
             if (state == TileState.Done)

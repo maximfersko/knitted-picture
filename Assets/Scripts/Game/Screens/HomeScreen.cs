@@ -277,11 +277,9 @@ namespace KnittedPicture.Game
             var progress = App.Progress;
             var done = progress.PatternDone(App.Today);
             var row = Row(content, "DailyPattern", y, MenuStyle.Paper, OpenPattern);
-            var cloth = Ui.Image(row, "Cloth", Art.Circle, MenuStyle.Surface);
-            Ui.PlaceCenter(cloth.rectTransform, 24f, RowHeight / 2f, 31f, 31f);
-            EventArt.Create(row, EventKind.Pattern, 24f, RowHeight / 2f, 22f);
-            var ring = Ui.Image(row, "Hoop", Art2.Hoop, Color.white);
-            Ui.PlaceCenter(ring.rectTransform, 24f, RowHeight / 2f - 1f, 36f, 38f);
+            var mark = Ui.PlaceCenter(Ui.Node(row, "PatternMount"), 24f, RowHeight / 2f, 36f, 36f);
+            MiniPicture.Framed(mark, 0, 36f, null, effects: false).raycastTarget = false;
+            EventArt.Create(row, EventKind.Pattern, 24f, RowHeight / 2f, 20f);
             var note = done ? L.T("Узор дня связан") : L.T("Новый узор дня");
             RowText(row, L.T("Узор дня"), note);
             if (done)

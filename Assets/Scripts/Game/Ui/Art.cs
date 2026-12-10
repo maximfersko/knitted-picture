@@ -200,7 +200,7 @@ namespace KnittedPicture.Game
             return texture;
         }
 
-        public static Texture2D PictureTexture(LevelData level, bool done = true, int maxSize = 128)
+        public static Texture2D PictureTexture(LevelData level, bool done = true, int maxSize = 128, bool artwork = false)
         {
             // 2.0: картинка — вязаная миниатюра из петель-«галочек», как полотно на уровне.
             var colors = new Rgba?[level.width * level.height];
@@ -237,7 +237,7 @@ namespace KnittedPicture.Game
                 KnitRaster.TextileVariants(level.width, level.height,
                     (x, y) => level.picture[y][x] - '0', (x, y) => canvas[y * level.width + x], level.mystery);
             return Art2.Texture(MetaRaster.Mini(level.width, level.height, colors, canvas, maxSize, variants,
-                done, Art2.ToRgba(Palette.Ink)), 0f);
+                done, Art2.ToRgba(Palette.Ink), artwork), artwork ? -0.35f : 0f);
         }
 
         private static Sprite Cached(string key, System.Func<Sprite> build)

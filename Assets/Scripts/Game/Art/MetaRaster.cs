@@ -17,6 +17,7 @@ namespace KnittedPicture.Game
 
         // Форма нитей считается один раз на материал, затем красится для любой картинки.
         private static readonly Lazy<Raster>[,,] MiniTiles = BuildTiles();
+        private static readonly Lazy<Raster> ArtworkLoop = new Lazy<Raster>(BuildArtworkLoop);
         private static readonly Lazy<Raster> MiniCanvas = new Lazy<Raster>(KnitRaster.CanvasTile);
 
         private static Lazy<Raster>[,,] BuildTiles()
@@ -36,7 +37,7 @@ namespace KnittedPicture.Game
 
         /// <summary>Миниатюра с общей фактурой поля и ограниченной длинной стороной.</summary>
         public static Raster Mini(int w, int h, Rgba?[] colors, bool[] canvas, int maxSize = 128, int[]? variants = null,
-            bool relief = true, Rgba? reliefColor = null)
+            bool relief = true, Rgba? reliefColor = null, bool artwork = false)
         {
             var cell = Math.Max(1, maxSize / Math.Max(w, h));
             var result = new Raster(w * cell, h * cell);
@@ -51,15 +52,15 @@ namespace KnittedPicture.Game
                     var index = y * w + x;
                     var color = colors[index];
                     if (color == null) { continue; }
-                    var variant = variants != null ? variants[index] : 0;
+                    var variant = !artwork && variants != null ? variants[index] : 0;
                     if (canvas[index])
                     {
                         fabricMap ??= FilterTile(MiniCanvas.Value, cell, false);
                     }
                     else if (bodyMaps[variant] == null)
                     {
-                        bodyMaps[variant] = FilterTile(MiniTiles[variant, detail, 0].Value, cell, false);
-                        glossMaps[variant] = FilterTile(MiniTiles[variant, detail, 1].Value, cell, true);
+                        bodyMaps[variant] = FilterTile(artwork ? ArtworkLoop.Value : MiniTiles[variant, detail, 0].Value, cell, false);
+                        if (!artwork) { glossMaps[variant] = FilterTile(MiniTiles[variant, detail, 1].Value, cell, true); }
                     }
                     for (var py = 0; py < cell; py++)
                     {
@@ -69,7 +70,7 @@ namespace KnittedPicture.Game
                             var baseSample = canvas[index] ? fabricMap![sampleIndex] : bodyMaps[variant]![sampleIndex];
                             var shade = color.Value.Scale(baseSample);
                             result[x * cell + px, (h - 1 - y) * cell + py] = canvas[index]
-                                ? shade : Rgba.Lerp(shade, Rgba.White, glossMaps[variant]![sampleIndex]);
+                                ? shade : Rgba.Lerp(shade, Rgba.White, artwork ? Draw.Clamp01((baseSample - 0.83f) * 0.34f) : glossMaps[variant]![sampleIndex]);
                         }
                     }
                 }
@@ -99,6 +100,31 @@ namespace KnittedPicture.Game
                 }
             }
             return result;
+        }
+
+        private static Raster BuildArtworkLoop()
+        {
+            return Raster.Render(64, 64, 2, (x, y) =>
+            {
+                var shade = 0.62f + 0.04f * MathF.Cos(x * MathF.PI / 32f);
+                for (var side = -1; side <= 1; side += 2)
+                {
+                    for (var row = -1; row <= 1; row++)
+                    {
+                        var dy = row * 64f;
+                        var lower = Draw.Capsule(x, y, 32f + side * 2f, dy + 13f,
+                            32f + side * 13f, dy + 39f, 8f, 11f, out var t, out var across);
+                        var upper = Draw.Capsule(x, y, 32f + side * 13f, dy + 39f,
+                            32f + side * 16f, dy + 62f, 11f, 10f, out var u, out var edge);
+                        if (upper < lower) { t = 0.53f + u * 0.47f; across = edge; } else { t *= 0.53f; }
+                        var profile = MathF.Sqrt(Draw.Clamp01(1f - across * across));
+                        var twist = MathF.Sin((t * 15f - across * 1.7f * side) * MathF.PI);
+                        var light = 0.70f + 0.28f * profile - 0.035f * across + 0.021f * twist * profile;
+                        shade = MathF.Max(shade, Draw.Lerp(0.59f, light, Draw.Cover(MathF.Min(lower, upper))));
+                    }
+                }
+                return new Rgba(shade, shade, shade);
+            });
         }
 
         /// <summary>Усреднить точную площадь исходных пикселей для каждого пикселя клетки.</summary>

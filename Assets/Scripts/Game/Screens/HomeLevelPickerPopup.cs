@@ -118,12 +118,11 @@ namespace KnittedPicture.Game
             }
             else
             {
-                var cloth = Ui.Image(cell, "Cloth", Art.Circle, MenuStyle.Surface);
-                var centerY = 5f + picture / 2f;
-                Ui.PlaceCenter(cloth.rectTransform, width / 2f, centerY, picture * 0.81f, picture * 0.81f);
-                var hoop = Ui.Image(cell, "Hoop", Art2.Hoop, Palette.WithAlpha(Color.white, 0.38f));
-                Ui.PlaceCenter(hoop.rectTransform, width / 2f, centerY - picture * 0.032f, picture, picture * 400f / 384f);
-                Ui.Lock(cell, MenuStyle.Quiet, width / 2f, centerY, picture * 0.25f);
+                var mount = Ui.Place(Ui.Node(cell, "LockedMount"), (width - picture) / 2f, 5f, picture, picture);
+                var frame = MiniPicture.Framed(mount, 0, picture, null, effects: false);
+                frame.raycastTarget = false;
+                frame.color = Palette.WithAlpha(Color.white, 0.52f);
+                Ui.Lock(cell, MenuStyle.Quiet, width / 2f, 5f + picture / 2f, picture * 0.25f);
             }
 
             var title = !available ? L.F("Ур. {0}", id)

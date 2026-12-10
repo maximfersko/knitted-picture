@@ -100,9 +100,54 @@ namespace KnittedPicture.Game
         public static Raster Frame(int style)
         {
             style = style < 0 || style >= Styles ? 0 : style;
+            if (style == 0) { return MountedLinen(); }
             var look = Looks[style];
             // Живые рамки подробнее — и растр плотнее, чтобы мелкие детали не расплывались.
             return Raster.Render(Size, Size, style >= FirstMagic ? 4 : 3, (x, y) => Shade(style, look, x, y));
+        }
+
+        private static Raster MountedLinen()
+        {
+            var oak = Rgba.Hex("#AE7648");
+            var linen = Rgba.Hex("#EDDFC3");
+            var thread = Rgba.Hex("#FAEDD1");
+            return Raster.Render(Size, Size, 4, (x, y) =>
+            {
+                var dx = x - C;
+                var dy = y - C;
+                var ax = MathF.Abs(dx);
+                var ay = MathF.Abs(dy);
+                var outer = Draw.RoundBox(x, y, C, C, 33f, 33f, 5f);
+                var cloth = Draw.RoundBox(x, y, C, C, 28.4f, 28.4f, 4.6f);
+                var result = Shadow(Rgba.Clear, Draw.RoundBox(x, y + 1.4f, C, C, 33f, 33f, 5f), 2.4f, 0.31f);
+                result = Layer(result, outer, oak.Shade(-0.37f));
+                var vertical = ax > ay;
+                var along = vertical ? dy : dx;
+                var cross = vertical ? ax : ay;
+                var tube = MathF.Sqrt(Draw.Clamp01(1f - MathF.Pow((cross - 31.3f) / 2.1f, 2f)));
+                var grain = 0.025f * MathF.Sin(cross * 15f + along * 0.32f + 3f * Draw.Noise(along / 3f, cross));
+                var wood = oak.Shade(-0.16f + 0.30f * tube + grain + (dy > 0f ? 0.035f : -0.035f));
+                result = Layer(result, MathF.Max(outer, 29.2f - cross), wood);
+
+                var weave = 0.03f * MathF.Cos(x * 11f) * MathF.Cos(y * 11f);
+                var shadow = 0.12f * Draw.SmoothStep(-2f, 0f, cloth);
+                result = Layer(result, cloth, linen.Shade(weave - shadow));
+                var step = MathF.Abs(along - 2.9f * MathF.Round(along / 2.9f));
+                if (step < 0.9f && MathF.Abs(cross - 27.1f) < 0.32f && MathF.Abs(along) < 24f)
+                {
+                    result = Rgba.Lerp(result, thread, 0.83f);
+                }
+
+                for (var i = -1; i <= 1; i++)
+                {
+                    var peg = vertical
+                        ? Draw.RoundBox(x, y, C + MathF.Sign(dx) * 30.2f, C + i * 16f, 3.05f, 1.7f, 0.86f)
+                        : Draw.RoundBox(x, y, C + i * 16f, C + MathF.Sign(dy) * 30.2f, 1.7f, 3.05f, 0.86f);
+                    result = Shadow(result, peg - 0.34f, 0.75f, 0.17f);
+                    result = Layer(result, peg, thread.Shade(weave - 0.11f * Draw.SmoothStep(-0.75f, 0f, peg)));
+                }
+                return result;
+            });
         }
 
         private static Rgba Shade(int style, Look look, float x, float y)
