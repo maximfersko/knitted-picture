@@ -919,8 +919,11 @@ namespace KnittedPicture.Game
                 var track = Ui.Box(card, "Track", 6, MenuStyle.Line).rectTransform;
                 Ui.Place(track, 56, 240, cardW - 56 - 80, 12);
                 _bar = track;
-                var fill = Ui.Box(track, "Fill", 6, Palette.Coin).rectTransform;
-                Ui.Place(fill, 0, 0, Mathf.Max(12f, (cardW - 136) * value / ProgressService.ChestEvery), 12);
+                if (value > 0)
+                {
+                    var fill = Ui.Box(track, "Fill", 6, Palette.Coin).rectTransform;
+                    Ui.Place(fill, 0, 0, (cardW - 136) * value / ProgressService.ChestEvery, 12);
+                }
                 Ui.Label(card, $"{value}/{ProgressService.ChestEvery}", 17, MenuStyle.Ink, cardW - 76, 234, 60, 24, true, TextAnchor.MiddleRight);
             }
 

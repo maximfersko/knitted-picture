@@ -241,6 +241,7 @@ namespace KnittedPicture
             ["{0} из {1} · {2}/{3} ★"] = "{0} of {1} · {2}/{3} ★",
             ["Подарок готов"] = "Gift ready",
             ["Награда за задания готова"] = "Mission reward ready",
+            ["Выбери моток из коллекции"] = "Choose a yarn from your collection",
             ["Награда готова"] = "Reward ready",
             ["Новое"] = "New",
             ["Путь сундуков"] = "Chest roadmap",

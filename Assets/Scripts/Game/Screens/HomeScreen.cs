@@ -362,7 +362,7 @@ namespace KnittedPicture.Game
                 var progress = app.Progress;
                 var giftReady = progress.CanClaimDaily(app.Today);
                 var missionsReady = progress.MissionsOpen && progress.CanClaimMissions(app.Today);
-                var gift = giftReady ? AddPrimary(L.T("Подарок готов")) : AddSecondary(L.T("Подарок"), Icon.Gift);
+                var gift = giftReady ? AddMenuPrimary(L.T("Подарок готов")) : AddSecondary(L.T("Подарок"), Icon.Gift);
                 gift.OnClick(() =>
                 {
                     Close();
@@ -370,9 +370,8 @@ namespace KnittedPicture.Game
                 });
                 if (progress.MissionsOpen)
                 {
-                    var missions = missionsReady && !giftReady
-                        ? AddPrimary(L.T("Награда за задания готова"))
-                        : AddSecondary(L.T("Задания"));
+                    var label = missionsReady ? L.T("Награда за задания готова") : L.T("Задания");
+                    var missions = missionsReady && !giftReady ? AddMenuPrimary(label) : AddSecondary(label);
                     missions.OnClick(() =>
                     {
                         Close();

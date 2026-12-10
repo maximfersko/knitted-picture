@@ -89,7 +89,7 @@ namespace KnittedPicture.Game
                             : state == TileState.Current && level.mystery ? L.T("Загадка") : level.Title;
                         var nameColor = state == TileState.Current ? MenuStyle.Accent : MenuStyle.Ink;
                         Ui.Fit(Ui.Label(card, name, 13, nameColor, x, nameY, tile, 28f, state == TileState.Current, TextAnchor.UpperCenter), 11);
-                        if (state == TileState.Current)
+                        if (state == TileState.Current && id == progress.CurrentLevel)
                         {
                             Ui.Fit(Ui.Label(card, L.T("Текущая работа"), 11, MenuStyle.Accent, x, top + tile, tile, 17f), 10);
                         }

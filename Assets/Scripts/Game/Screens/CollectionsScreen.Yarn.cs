@@ -69,7 +69,7 @@ namespace KnittedPicture.Game
                 var cardH = stripY + 54f;
                 var cardY = y;
                 if (set.Id == specialSetId) { specialY = cardY; }
-                if (claimY < 0f && progress.CanClaimSet(set)) { claimY = cardY; }
+                if (claimY < 0f && progress.CanClaimSet(set)) { claimY = cardY + stripY - 48f; }
                 var ownedCount = owned;
 
                 void BuildSet()
@@ -160,7 +160,9 @@ namespace KnittedPicture.Game
                 ? L.F("Бонусы пряжи откроются на уровне {0}", YarnCatalog.PerksFromLevel)
                 : active >= 0
                     ? YarnCatalog.PerkText(YarnCatalog.PerkOf(active), progress.ActivePower)
-                    : L.T("На спицах пока ничего: найди первый моток");
+                    : progress.YarnKinds > 0
+                        ? L.T("Выбери моток из коллекции")
+                        : L.T("На спицах пока ничего: найди первый моток");
             var textW = width - textX - 14f;
             Ui.Fit(Ui.Label(hero, description, 13, MenuStyle.Quiet, textX, 60f, textW, 32f, false, TextAnchor.MiddleLeft), 11);
             Ui.Fit(Ui.Label(hero, L.F("{0} из {1} мотков", progress.YarnKinds, YarnCatalog.Count), 13, MenuStyle.Ink,
