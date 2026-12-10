@@ -1,7 +1,6 @@
 #nullable enable
 
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using KnittedPicture.Core;
 using UnityEngine;
@@ -21,12 +20,12 @@ namespace KnittedPicture.Game
         private readonly int[] _available;
         private readonly RectTransform _content;
         private readonly RectTransform _workBlock;
-        private readonly float _hoop;
-        private RectTransform? _hoopZone;
-        private RectTransform? _hoopVisual;
+        private readonly float _heroHeight;
         private int _focusedLevel;
-        private bool _hoopSwiped;
-        private Text? _swipeHint;
+
+        private static Texture2D? _workshopLoom;
+        private static Texture2D? _workshopEvent;
+        private static Texture2D? _workshopButton;
 
         /// <summary>Временный выбор, который переносится только при перестройке главной.</summary>
         public int SelectedLevel { get; private set; }
@@ -36,7 +35,6 @@ namespace KnittedPicture.Game
         {
             var progress = app.Progress;
             _displayedDay = app.Today;
-            _hoopSwiped = app.CurrentScreen is HomeScreen previous && previous._hoopSwiped;
             _available = app.Levels.Ids.Where(progress.IsAvailable).ToArray();
             SelectedLevel = Array.IndexOf(_available, selectedLevel) >= 0 ? selectedLevel : 0;
             MenuStyle.Backdrop(Root);
@@ -44,18 +42,13 @@ namespace KnittedPicture.Game
 
             var viewportHeight = Mathf.Max(1f, H - HeaderHeight - TabBar.Height);
             var content = _content = Ui.Scroll(Root, 0, HeaderHeight, W, viewportHeight);
-            _hoop = HomeLayoutRaster.WorkHoop(W, viewportHeight, _available.Length > 1);
-            var positions = HomeLayoutRaster.WorkText(_hoop, _available.Length > 1);
-            var top = HomeLayoutRaster.TodayTop(positions.Play);
+            _heroHeight = HomeLayoutRaster.HeroHeight(W, viewportHeight);
+            var positions = HomeLayoutRaster.WorkText(_heroHeight);
+            var top = HomeLayoutRaster.EventsTop(positions.Play);
             _workBlock = Ui.Place(Ui.Node(content, "WorkBlock"), 0f, 0f, W, top);
             BuildWork();
-            var todayTop = top;
-            var today = Ui.Label(content, L.T("Сегодня"), 18, MenuStyle.Ink, Margin + 10f, top, W - 2f * Margin - 20f, 32, true,
-                TextAnchor.MiddleLeft);
-            Ui.Fit(today, 14);
-            top += HomeLayoutRaster.TodayHeaderHeight;
             BuildEvents(content, top);
-            top += EventHeight + 6f;
+            top += EventHeight + 10f;
             if (progress.PatternOpen)
             {
                 BuildPattern(content, top);
@@ -68,10 +61,6 @@ namespace KnittedPicture.Game
                 top += RowHeight;
             }
 
-            var todayPaper = Ui.Box(content, "TodayPaper", 12f, MenuStyle.Paper);
-            Ui.Place(todayPaper.rectTransform, Margin, todayTop, W - 2f * Margin, top - todayTop + 4f);
-            todayPaper.transform.SetAsFirstSibling();
-            top += 10f;
             if (progress.ActiveYarn >= 0)
             {
                 BuildYarn(content, top);
@@ -79,7 +68,6 @@ namespace KnittedPicture.Game
             }
 
             content.sizeDelta = new Vector2(W, Mathf.Max(viewportHeight, top + 16f));
-            AttachSwipe((RectTransform)content.parent);
             TabBar.Create(app, Root, W, H, MainTab.Home);
             QueueNotices();
         }
@@ -95,6 +83,7 @@ namespace KnittedPicture.Game
         /// <summary>Шапка закреплена над прокруткой и использует штатный счётчик монет.</summary>
         private void BuildHeader()
         {
+            Ui.Card(Root, "WorkshopHeader", 10f, 4f, W - 20f, 51f, 17f, MenuStyle.Paper, MenuStyle.Line, 2f);
             var balance = Ui.CoinPill(Root, App.Progress.Coins, W - 60f, 8f, menu: true);
             var coinRoot = (RectTransform)balance.transform.parent;
             var titleWidth = W - 60f - coinRoot.sizeDelta.x - Margin - 8f;
@@ -105,86 +94,6 @@ namespace KnittedPicture.Game
             var glyph = Ui.Image(gear.rectTransform, "Icon", Art.MenuIcon(MenuGlyph.Settings), MenuStyle.Ink);
             Ui.PlaceCenter(glyph.rectTransform, 22f, 22f, 24f, 24f);
             gear.gameObject.AddComponent<Tap>().OnClick(() => App.ShowPopup(new SettingsPopup(App)));
-            MenuStyle.Rule(Root, Margin, HeaderHeight - 1f, W - 2f * Margin);
-        }
-
-        /// <summary>Направление определяется один раз, а горизонтальный жест остаётся в области начала.</summary>
-        private void AttachSwipe(RectTransform viewport)
-        {
-            var scroll = viewport.GetComponent<ScrollRect>();
-            var pager = viewport.gameObject.AddComponent<Pager>();
-            var axis = 0;
-            var overHoop = false;
-            var startPosition = Vector2.zero;
-            pager.Began += () =>
-            {
-                axis = 0;
-                startPosition = _content.anchoredPosition;
-                overHoop = _hoopZone != null
-                    && RectTransformUtility.RectangleContainsScreenPoint(viewport, pager.PressPosition, null)
-                    && RectTransformUtility.RectangleContainsScreenPoint(_hoopZone, pager.PressPosition, null);
-            };
-            pager.Moved += _ =>
-            {
-                if (axis == 0 && pager.Total.magnitude >= 10f)
-                {
-                    axis = Mathf.Abs(pager.Total.x) > 1.4f * Mathf.Abs(pager.Total.y) ? 1 : 2;
-                    if (axis == 1)
-                    {
-                        scroll.vertical = false;
-                        scroll.StopMovement();
-                        _content.anchoredPosition = startPosition;
-                    }
-                }
-
-                if (axis == 1 && overHoop && _hoopVisual != null && !Tweens.Calm)
-                {
-                    Tweens.Kill(_hoopVisual);
-                    var travel = HomeLayoutRaster.WorkTravel(W, _hoop);
-                    var limit = Adjacent(pager.Total.x < 0 ? 1 : -1) > 0 ? travel : Mathf.Min(10f, travel);
-                    _hoopVisual.anchoredPosition = new Vector2(Mathf.Clamp(pager.Total.x * 0.38f, -limit, limit), 0f);
-                }
-            };
-            void ResetSwipe()
-            {
-                scroll.vertical = true;
-                if (overHoop && _hoopVisual != null && _hoopVisual.anchoredPosition != Vector2.zero)
-                {
-                    var artwork = _hoopVisual;
-                    var from = artwork.anchoredPosition;
-                    Tweens.Run(artwork, 0.15f, t => artwork.anchoredPosition = Vector2.Lerp(from, Vector2.zero, t), Ease.OutCubic);
-                }
-            }
-
-            pager.Cancelled += ResetSwipe;
-            pager.Swiped += direction =>
-            {
-                ResetSwipe();
-                if (axis == 1 && direction != 0)
-                {
-                    if (overHoop)
-                    {
-                        _hoopSwiped = true;
-                        if (_swipeHint != null)
-                        {
-                            _swipeHint.gameObject.SetActive(false);
-                            _swipeHint = null;
-                        }
-
-                        SelectLevel(Adjacent(-direction));
-                    }
-                    else
-                    {
-                        TabBar.Go(App, MainTab.Home, -direction);
-                    }
-                }
-            };
-        }
-
-        private int Adjacent(int direction)
-        {
-            var index = Array.IndexOf(_available, _focusedLevel) + direction;
-            return index >= 0 && index < _available.Length ? _available[index] : 0;
         }
 
         private void SelectLevel(int id)
@@ -194,7 +103,6 @@ namespace KnittedPicture.Game
                 return;
             }
 
-            var direction = Math.Sign(id - _focusedLevel);
             var next = !App.Progress.AllDone && id == App.Progress.CurrentLevel ? 0 : id;
             if (SelectedLevel == next)
             {
@@ -202,10 +110,10 @@ namespace KnittedPicture.Game
             }
 
             SelectedLevel = next;
-            RebuildWork(direction);
+            RebuildWork();
         }
 
-        private void RebuildWork(int direction = 0)
+        private void RebuildWork()
         {
             for (var i = _workBlock.childCount - 1; i >= 0; i--)
             {
@@ -215,16 +123,8 @@ namespace KnittedPicture.Game
             }
 
             BuildWork();
-            if (_hoopVisual != null && !Tweens.Calm)
-            {
-                var fade = Ui.Group(_hoopVisual);
-                Tweens.Fade(fade, 0.55f, 1f, 0.16f);
-                var distance = Mathf.Min(18f, HomeLayoutRaster.WorkTravel(W, _hoop));
-                Tweens.Offset(_hoopVisual, new Vector2(distance * direction, 0f), Vector2.zero, 0.16f, Ease.OutCubic);
-            }
         }
 
-        /// <summary>Пяльцы, соседние работы и запуск используют один выбранный номер.</summary>
         private void BuildWork()
         {
             var progress = App.Progress;
@@ -241,14 +141,11 @@ namespace KnittedPicture.Game
             var completed = progress.IsCompleted(level);
             var mystery = data != null && data.mystery && !completed;
             var title = overview ? L.T("Все картинки связаны!") : mystery ? L.T("Загадка") : data?.Title ?? L.F("Уровень {0}", level);
-            var hoop = _hoop;
-            var hoopY = hoop / 2f + HomeLayoutRaster.WorkTop;
-            var zone = _hoopZone = Ui.PlaceCenter(Ui.Node(_workBlock, "Work"), W / 2f, hoopY, hoop, hoop);
-            var work = _hoopVisual = Ui.Place(Ui.Node(zone, "Artwork"), 0f, 0f, hoop, hoop);
-            var shadow = Ui.Image(work, "Shadow", Art.Glow, Palette.WithAlpha(MenuStyle.Ink, 0.22f));
-            Ui.PlaceCenter(shadow.rectTransform, hoop / 2f + 5f, hoop * 0.91f, hoop * 1.12f, hoop * 0.27f);
-            var cloth = Ui.Image(work, "Cloth", Art.Circle, MenuStyle.Paper);
-            Ui.PlaceCenter(cloth.rectTransform, hoop / 2f, hoop / 2f, hoop - 5f, hoop - 5f);
+            var heroWidth = HomeLayoutRaster.HeroWidth(W);
+            var work = Ui.Place(Ui.Node(_workBlock, "Artwork"), (W - heroWidth) / 2f, HomeLayoutRaster.WorkTop, heroWidth, _heroHeight);
+            var linen = Ui.Box(work, "Cloth", 22f, MenuStyle.Paper);
+            Ui.Place(linen.rectTransform, heroWidth * 0.06f, _heroHeight * 0.10f, heroWidth * 0.88f, _heroHeight * 0.79f);
+            Material(work, "WorkshopLoom", ref _workshopLoom, "Home/loom");
 
             RectTransform? preview = null;
             if (data != null)
@@ -258,51 +155,39 @@ namespace KnittedPicture.Game
                     Art2.Prefetch(data);
                 }
 
-                var aspect = (float)data.width / Mathf.Max(1, data.height);
-                var shortSide = Mathf.Min(aspect, 1f / aspect);
-                var pictureSize = hoop * 0.86f / Mathf.Sqrt(1f + shortSide * shortSide);
-                preview = Ui.PlaceCenter(Ui.Node(work, "Preview"), hoop / 2f, hoop / 2f, pictureSize, pictureSize);
-                MiniPicture.Create(preview, data, pictureSize / 2f, pictureSize / 2f, pictureSize, faded: mystery);
+                var aspect = Mathf.Max(1, data.width) / (float)Mathf.Max(1, data.height);
+                var picture = HomeLayoutRaster.PictureSize(heroWidth, _heroHeight, aspect);
+                preview = Ui.PlaceCenter(Ui.Node(work, "Preview"), heroWidth / 2f, _heroHeight * 0.48f, picture.Width, picture.Height);
+                var art = preview.gameObject.AddComponent<RawImage>();
+                art.texture = MiniPicture.TextureOf(data, mystery, hero: true);
+                art.raycastTarget = false;
                 if (mystery)
                 {
-                    Ui.Label(preview, "?", pictureSize * 0.36f, MenuStyle.Quiet, 0f, 0f, pictureSize, pictureSize);
+                    Ui.Label(preview, "?", Mathf.Min(picture.Width, picture.Height) * 0.36f,
+                        MenuStyle.Quiet, 0f, 0f, picture.Width, picture.Height);
                 }
             }
             else
             {
-                Ui.IconImage(work, Icon.Check, MenuStyle.Accent, hoop / 2f, hoop / 2f, hoop * 0.28f);
+                Ui.IconImage(work, Icon.Check, MenuStyle.Accent, heroWidth / 2f, _heroHeight * 0.48f, 54f);
             }
 
-            var ring = Ui.Image(work, "Hoop", Art2.Hoop, Color.white);
-            Ui.PlaceCenter(ring.rectTransform, hoop / 2f, hoop * 0.465f, hoop * 1.12f, hoop * 1.12f * 400f / 384f);
-
-            var neighbors = _available.Length > 1;
-            var positions = HomeLayoutRaster.WorkText(hoop, neighbors);
-            _swipeHint = null;
-            if (neighbors && !overview && SelectedLevel == 0 && level == progress.CurrentLevel && !_hoopSwiped)
-            {
-                _swipeHint = Ui.Label(_workBlock, L.T("Листай пяльце"), 13f, MenuStyle.Quiet, Margin,
-                    positions.Caption - HomeLayoutRaster.SwipeHintHeight, W - 2f * Margin, HomeLayoutRaster.SwipeHintHeight, false);
-                Ui.Fit(_swipeHint, 11);
-            }
-
+            var positions = HomeLayoutRaster.WorkText(_heroHeight);
             var caption = overview ? missing > 0 ? L.F("Ещё {0} ★ до всех звёзд", missing) : progress.TotalStars + " ★"
                 : WorkCaption(level, data?.hard == true);
-            Ui.Fit(Ui.Label(_workBlock, caption, 14f, MenuStyle.Quiet, Margin, positions.Caption, W - 2f * Margin, 26f, false), 11);
-            Ui.Fit(Ui.Label(_workBlock, title, 29f, MenuStyle.Ink, Margin, positions.Title, W - 2f * Margin, HomeLayoutRaster.WorkTitleHeight), 18);
-            if (neighbors)
-            {
-                BuildArrow(-1, Margin, hoopY);
-                BuildArrow(1, W - Margin - HomeLayoutRaster.ArrowSize, hoopY);
-                BuildNeighbors(positions.Play - HomeLayoutRaster.FilmHeight);
-            }
+            Ui.Fit(Ui.Label(_workBlock, title, 30f, MenuStyle.Ink, Margin, positions.Title, W - 2f * Margin, HomeLayoutRaster.WorkTitleHeight), 17);
+            Ui.Fit(Ui.Label(_workBlock, caption, 14f, MenuStyle.Quiet, Margin, positions.Caption, W - 2f * Margin, 25f, false), 11);
 
-            var playWidth = Mathf.Min(W - 40f, 300f);
+            var playWidth = W - 2f * Margin;
             var patternReady = progress.PatternOpen && !progress.PatternDone(App.Today);
-            var playText = !overview ? completed ? L.T("Перевязать") : L.T("Играть")
+            var playText = !overview ? completed ? L.T("Перевязать") : L.T("Продолжить")
                 : reviewLevel > 0 ? L.T("Перевязать на три звезды") : patternReady ? L.T("Узор дня") : L.T("Открыть альбом");
-            var tap = MenuStyle.PrimaryButton(_workBlock, playText, (W - playWidth) / 2f, positions.Play, playWidth,
-                HomeLayoutRaster.PlayHeight);
+            var button = Ui.Card(_workBlock, "WorkshopPlay", Margin, positions.Play, playWidth,
+                HomeLayoutRaster.PlayHeight, 21f, MenuStyle.Accent, MenuStyle.AccentShadow, 2f, true);
+            Material(button, "WovenButton", ref _workshopButton, "Home/button");
+            Ui.Fit(Ui.Label(button, playText, 22f, Color.white, 12f, 0f, playWidth - 24f, HomeLayoutRaster.PlayHeight), 13);
+            var tap = button.gameObject.AddComponent<Tap>();
+            tap.Sound = Sound.Needles;
             tap.Interactable = overview || data != null;
             tap.OnClick(() =>
             {
@@ -342,67 +227,6 @@ namespace KnittedPicture.Game
             BuildPicker(positions.Play + HomeLayoutRaster.PlayHeight + HomeLayoutRaster.PickerGap, playWidth, overview ? 0 : level);
         }
 
-        private void BuildArrow(int direction, float x, float centerY)
-        {
-            const float size = HomeLayoutRaster.ArrowSize;
-            var id = Adjacent(direction);
-            var enabled = id > 0;
-            var arrow = Ui.Card(_workBlock, direction < 0 ? "PreviousLevel" : "NextLevel", x, centerY - size / 2f, size, size,
-                size / 2f, MenuStyle.Paper, MenuStyle.Line, enabled ? 2f : 0f, enabled);
-            var icon = Ui.IconImage(arrow, Icon.Back, enabled ? MenuStyle.Accent : MenuStyle.Line, size / 2f, size / 2f, 19f);
-            if (direction > 0)
-            {
-                icon.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 180f);
-            }
-
-            if (enabled)
-            {
-                arrow.gameObject.AddComponent<Tap>().OnClick(() => SelectLevel(id));
-            }
-        }
-
-        private void BuildNeighbors(float y)
-        {
-            const float cellWidth = HomeLayoutRaster.FilmTileWidth;
-            const float spacing = HomeLayoutRaster.FilmGap;
-            const float frameSize = 44f;
-            var count = Math.Min(3, _available.Length);
-            var index = Array.IndexOf(_available, _focusedLevel);
-            var start = Mathf.Clamp(index - 1, 0, _available.Length - count);
-            var x = (W - (cellWidth * count + spacing * (count - 1))) / 2f;
-            for (var i = 0; i < count; i++)
-            {
-                var id = _available[start + i];
-                var level = App.Levels.Get(id);
-                var selected = id == _focusedLevel;
-                var mystery = level.mystery && !App.Progress.IsCompleted(id);
-                var cell = Ui.Box(_workBlock, "PreviewLevel" + id, 9f, selected ? MenuStyle.Paper : Color.clear, true).rectTransform;
-                Ui.Place(cell, x + i * (cellWidth + spacing), y, cellWidth, HomeLayoutRaster.FilmTileHeight);
-                if (selected)
-                {
-                    Ui.Outline(cell, 9f, MenuStyle.Accent, 1.5f);
-                }
-
-                var frame = Ui.Place(Ui.Node(cell, "ThumbnailFrame"), (cellWidth - frameSize) / 2f, 4f, frameSize, frameSize);
-                MiniPicture.Framed(frame, 0, frameSize, mystery ? null : level, effects: false);
-                if (mystery)
-                {
-                    MiniPicture.Create(frame, level, frameSize / 2f, frameSize / 2f, frameSize * FrameRaster.Opening, faded: true);
-                    Ui.Label(frame, "?", 14f, MenuStyle.Ink, 0f, 0f, frameSize, frameSize);
-                }
-
-                if (selected)
-                {
-                    var marker = Ui.Image(cell, "Selected", Art.Circle, MenuStyle.Accent);
-                    Ui.PlaceCenter(marker.rectTransform, 51f, 12f, 14f, 14f);
-                    Ui.IconImage(cell, Icon.Check, Color.white, 51f, 12f, 8f);
-                }
-
-                Ui.Label(cell, id.ToString(), 12f, selected ? MenuStyle.Ink : MenuStyle.Quiet, 4f, 49f, cellWidth - 8f, 17f, selected);
-                cell.gameObject.AddComponent<Tap>().OnClick(() => SelectLevel(id));
-            }
-        }
-
         private void BuildPicker(float y, float width, int selected)
         {
             var reset = SelectedLevel > 0;
@@ -432,7 +256,7 @@ namespace KnittedPicture.Game
                 marker += L.F(" · серия ×{0}", App.Progress.Streak);
             }
 
-            return Collections.Of(level).Name + " · " + marker;
+            return marker;
         }
 
         /// <summary>Моток на спицах остаётся доступен с главной через одну спокойную строку.</summary>
@@ -452,7 +276,7 @@ namespace KnittedPicture.Game
         {
             var progress = App.Progress;
             var done = progress.PatternDone(App.Today);
-            var row = Row(content, "Rail" + L.T("Узор дня"), y, MenuStyle.Paper, OpenPattern);
+            var row = Row(content, "DailyPattern", y, MenuStyle.Paper, OpenPattern);
             var cloth = Ui.Image(row, "Cloth", Art.Circle, MenuStyle.Surface);
             Ui.PlaceCenter(cloth.rectTransform, 24f, RowHeight / 2f, 31f, 31f);
             EventArt.Create(row, EventKind.Pattern, 24f, RowHeight / 2f, 22f);
@@ -484,44 +308,72 @@ namespace KnittedPicture.Game
                 menu: true));
         }
 
-        /// <summary>Готовность события обозначена неподвижной меткой. Каждое действие занимает свою ячейку.</summary>
         private void BuildEvents(RectTransform content, float top)
         {
             var progress = App.Progress;
-            var items = new List<(EventKind kind, string title, bool ready, Action open)>
+            var giftReady = progress.CanClaimDaily(App.Today);
+            var missionsReady = progress.MissionsOpen && progress.CanClaimMissions(App.Today);
+            var todayNote = giftReady ? L.T("Подарок готов") : progress.MissionsOpen ? L.T("Задания") : L.T("Подарок");
+            var chestNote = progress.CanOpenChest ? L.T("Сундук готов!")
+                : L.F("Ещё {0} ★", Mathf.Max(0, ProgressService.ChestEvery - progress.ChestProgress));
+            var width = HomeLayoutRaster.EventWidth(W);
+            BuildEvent(content, Margin, top, width, EventKind.Gift, L.T("Сегодня"), todayNote, giftReady || missionsReady,
+                () => App.ShowPopup(new WorkshopTodayPopup(App)));
+            BuildEvent(content, W - Margin - width, top, width, EventKind.Chest, L.T("Сундук"), chestNote, progress.CanOpenChest, App.ShowChest);
+        }
+
+        private static void BuildEvent(RectTransform content, float x, float y, float width,
+            EventKind kind, string title, string note, bool ready, Action open)
+        {
+            var cell = Ui.Place(Ui.Node(content, "Workshop" + kind), x, y, width, EventHeight);
+            Ui.Stretch(Ui.Box(cell, "Face", 15f, MenuStyle.Paper, true).rectTransform);
+            Material(cell, "StitchedLinen", ref _workshopEvent, "Home/event");
+            EventArt.Create(cell, kind, width / 2f, 47f, 75f, ready);
+            if (ready)
             {
-                (EventKind.Gift, L.T("Подарок"), progress.CanClaimDaily(App.Today),
-                    () => App.ShowPopup(new DailyGiftPopup(App, App.ShowHome))),
-            };
-            if (progress.MissionsOpen)
-            {
-                items.Add((EventKind.Missions, L.T("Задания"), progress.CanClaimMissions(App.Today),
-                    () => App.ShowPopup(new MissionsPopup(App, App.ShowHome))));
+                ReadyMark(cell, width - 18f, 18f);
             }
 
-            items.Add((EventKind.Chest, L.T("Сундук"), progress.CanOpenChest, App.ShowChest));
-            var width = HomeLayoutRaster.EventWidth(W, items.Count);
-            for (var i = 0; i < items.Count; i++)
+            Ui.Fit(Ui.Label(cell, title, 18f, MenuStyle.Ink, 10f, 84f, width - 20f, 25f), 13);
+            Ui.Fit(Ui.Label(cell, note, 13f, MenuStyle.Quiet, 9f, 109f, width - 28f, 22f, false), 10);
+            var arrow = Ui.IconImage(cell, Icon.Back, MenuStyle.Accent, width - 16f, 120f, 12f);
+            arrow.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 180f);
+            cell.gameObject.AddComponent<Tap>().OnClick(open);
+        }
+
+        private static void Material(RectTransform parent, string name, ref Texture2D? texture, string resource)
+        {
+            texture ??= Resources.Load<Texture2D>(resource);
+            if (texture == null)
             {
-                var item = items[i];
-                var center = HomeLayoutRaster.EventCenter(W, items.Count, i);
-                var cell = Ui.Place(Ui.Node(content, "Rail" + item.title), center - width / 2f, top, width, EventHeight);
-                var hit = Ui.Image(cell, "Hit", null, Color.clear, true);
-                Ui.Stretch(hit.rectTransform);
-                var face = Ui.Box(cell, "Face", 8f, item.ready ? MenuStyle.Paper : MenuStyle.Surface);
-                Ui.Place(face.rectTransform, 4f, 0f, width - 8f, EventHeight);
-                if (item.ready)
+                return;
+            }
+
+            var material = Ui.Stretch(Ui.Node(parent, name)).gameObject.AddComponent<RawImage>();
+            material.texture = texture;
+            material.raycastTarget = false;
+        }
+
+        private sealed class WorkshopTodayPopup : Popup
+        {
+            public WorkshopTodayPopup(App app) : base(app, bottomSheet: true, menu: true)
+            {
+                AddTitle(L.T("Сегодня"));
+                AddSecondary(L.T("Подарок"), Icon.Gift).OnClick(() =>
                 {
-                    Ui.Outline(face.rectTransform, 8f, MenuStyle.Accent, 1f);
-                    Ui.IconImage(cell, Icon.Check, MenuStyle.Accent, width - 17f, 13f, 11f);
-                    Ui.Fit(Ui.Label(cell, L.T("Забрать"), 11f, MenuStyle.Accent, 8f, 46f, width - 16f, 18f), 9);
+                    Close();
+                    app.ShowPopup(new DailyGiftPopup(app, app.ShowHome));
+                });
+                if (app.Progress.MissionsOpen)
+                {
+                    AddSecondary(L.T("Задания")).OnClick(() =>
+                    {
+                        Close();
+                        app.ShowPopup(new MissionsPopup(app, app.ShowHome));
+                    });
                 }
 
-                EventArt.Create(cell, item.kind, width / 2f, 16f, 22f, item.ready);
-                Ui.Fit(Ui.Label(cell, item.title, 13f, item.ready ? MenuStyle.Ink : MenuStyle.Quiet, 8f,
-                    item.ready ? 28f : 33f, width - 16f, 18f, item.ready), 10);
-
-                cell.gameObject.AddComponent<Tap>().OnClick(item.open);
+                Finish(12f);
             }
         }
 

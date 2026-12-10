@@ -189,6 +189,10 @@ namespace KnittedPicture.Game
             }
         }
 
+        private static Texture2D? _pictureRailArt;
+        private static Texture2D? _pictureStrapArt;
+        private static Texture2D? _queuePocketArt;
+
         private void BuildPicture()
         {
             var availH = _loomY - 10f - _top;
@@ -203,6 +207,7 @@ namespace KnittedPicture.Game
             var y = _top + Mathf.Max(0f, (availH - cardH) / 2f);
 
             _pictureCard = Ui.Layer(Ui.Card(Root, "PictureCard", (W - cardW) / 2f, y, cardW, cardH, 14, Palette.WorkshopPaper, Palette.CardShadow, 0.5f), true);
+            BuildStretchedCanvas(gridW, gridH);
             _picture = new PictureView(_pictureCard, _game, _colors, cell, gap);
             Ui.Place(_picture.Root, 8, 8, gridW, gridH);
 
@@ -221,6 +226,60 @@ namespace KnittedPicture.Game
                 help.gameObject.AddComponent<Tap>().OnClick(() => ShowTensionTip(help.rectTransform));
                 _picture.SetTensionHelp(help.gameObject);
             }
+        }
+
+        private void BuildStretchedCanvas(float gridW, float gridH)
+        {
+            _pictureRailArt ??= Resources.Load<Texture2D>("FieldCraft/frame_rail");
+            _pictureStrapArt ??= Resources.Load<Texture2D>("FieldCraft/frame_strap");
+            if (_pictureRailArt == null || _pictureStrapArt == null || gridW <= 0f || gridH <= 0f)
+            {
+                return;
+            }
+
+            var frame = Ui.Place(Ui.Node(_pictureCard, "CanvasTension"), 0f, 0f, gridW + 16f, gridH + 16f);
+            var border = Ui.Box(frame, "CanvasSelvedge", 10f, Palette.Hex("#E4CAA7"));
+            Ui.Place(border.rectTransform, 1f, 1f, gridW + 14f, gridH + 14f);
+            Ui.Outline(border.rectTransform, 10f, Palette.Hex("#EED9B9"), 1f);
+
+            const float edge = 4f;
+            const float railThickness = 6f;
+            var centerX = edge + gridW / 2f + edge;
+            var centerY = edge + gridH / 2f + edge;
+            PlaceFieldDecor(frame, "RailTop", _pictureRailArt, centerX, edge, gridW + 7f, railThickness);
+            PlaceFieldDecor(frame, "RailBottom", _pictureRailArt, centerX, gridH + 12f, gridW + 7f, railThickness);
+            PlaceFieldDecor(frame, "RailLeft", _pictureRailArt, edge, centerY, gridH + 7f, railThickness, true);
+            PlaceFieldDecor(frame, "RailRight", _pictureRailArt, gridW + 12f, centerY, gridH + 7f, railThickness, true);
+
+            var across = Mathf.Clamp(Mathf.RoundToInt(gridW / 53f), 2, 7);
+            var down = Mathf.Clamp(Mathf.RoundToInt(gridH / 53f), 2, 7);
+            for (var i = 0; i < across; i++)
+            {
+                var x = 8f + gridW * (i + 0.5f) / across;
+                PlaceFieldDecor(frame, "StrapTop", _pictureStrapArt, x, 5f, 12f, 11f);
+                PlaceFieldDecor(frame, "StrapBottom", _pictureStrapArt, x, gridH + 11f, 12f, 11f);
+            }
+
+            for (var i = 0; i < down; i++)
+            {
+                var y = 8f + gridH * (i + 0.5f) / down;
+                PlaceFieldDecor(frame, "StrapLeft", _pictureStrapArt, 5f, y, 12f, 11f, true);
+                PlaceFieldDecor(frame, "StrapRight", _pictureStrapArt, gridW + 11f, y, 12f, 11f, true);
+            }
+        }
+
+        private static void PlaceFieldDecor(RectTransform parent, string name, Texture2D texture,
+            float x, float y, float width, float height, bool turn = false)
+        {
+            var root = Ui.PlaceCenter(Ui.Node(parent, name), x, y, width, height);
+            if (turn)
+            {
+                root.localRotation = Quaternion.Euler(0f, 0f, 90f);
+            }
+
+            var art = root.gameObject.AddComponent<RawImage>();
+            art.texture = texture;
+            art.raycastTarget = false;
         }
 
         private void BuildLoom()
@@ -326,6 +385,19 @@ namespace KnittedPicture.Game
         private void BuildField()
         {
             var card = Ui.Layer(Ui.Card(Root, "Field", Pad, _fieldY, W - 2 * Pad, _fieldH, 16, Palette.WorkshopPaper, Palette.CardShadow, 1f), true);
+            _queuePocketArt ??= Resources.Load<Texture2D>("FieldCraft/queue_pocket");
+            if (_queuePocketArt != null && _colW > 4f && _fieldH > DepthRow + 12f)
+            {
+                var pockets = Ui.Stretch(Ui.Node(card, "QueuePockets"));
+                var pocketHeight = _fieldH - DepthRow - 12f;
+                for (var column = 0; column < _game.ColumnCount; column++)
+                {
+                    var (x, _) = FieldPosition(column, 0);
+                    PlaceFieldDecor(pockets, "Pocket" + column, _queuePocketArt, x, 5f + pocketHeight / 2f,
+                        _colW - 3f, pocketHeight);
+                }
+            }
+
             _fieldContent = Ui.Stretch(Ui.Node(card, "Content"));
         }
 

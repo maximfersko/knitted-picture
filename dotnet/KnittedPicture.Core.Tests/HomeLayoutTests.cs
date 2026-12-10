@@ -26,60 +26,47 @@ namespace KnittedPicture.Core.Tests
 
         [Theory]
         [InlineData(320, 436)]
-        [InlineData(390, 680)]
+        [InlineData(320, 560)]
+        [InlineData(390, 640)]
         [InlineData(540, 830)]
-        public void Level_controls_are_visible_above_scroll_fold(float width, float viewportHeight)
+        public void Workshop_keeps_continue_and_catalog_above_fold(float width, float viewportHeight)
         {
-            foreach (var neighbors in new[] { false, true })
-            {
-                var hoop = HomeLayoutRaster.WorkHoop(width, viewportHeight, neighbors);
-                var positions = HomeLayoutRaster.WorkText(hoop, neighbors);
-                var reserved = HomeLayoutRaster.Margin + (neighbors ? HomeLayoutRaster.ArrowSize : 0f);
-                Assert.True((width - hoop * 1.12f) / 2f >= reserved);
-                Assert.True(positions.Play + HomeLayoutRaster.PlayHeight + HomeLayoutRaster.PickerHeight <= viewportHeight);
-                if (neighbors)
-                {
-                    Assert.True(hoop * 0.56f + HomeLayoutRaster.WorkTravel(width, hoop) <= width / 2f - reserved);
-                    Assert.True(positions.Play - HomeLayoutRaster.FilmHeight >= positions.Title + HomeLayoutRaster.WorkTitleHeight + 6f);
-                    Assert.True(3f * HomeLayoutRaster.FilmTileWidth + 2f * HomeLayoutRaster.FilmGap <= width - 2f * HomeLayoutRaster.Margin);
-                    Assert.True(HomeLayoutRaster.FilmHeight - HomeLayoutRaster.FilmTileHeight >= 8f);
-                    var withoutNeighbors = HomeLayoutRaster.WorkText(hoop);
-                    Assert.Equal(withoutNeighbors.Caption + HomeLayoutRaster.SwipeHintHeight, positions.Caption);
-                }
-            }
+            var heroWidth = HomeLayoutRaster.HeroWidth(width);
+            var heroHeight = HomeLayoutRaster.HeroHeight(width, viewportHeight);
+            var layout = HomeLayoutRaster.WorkText(heroHeight);
+
+            Assert.True(heroWidth <= width - 2f * HomeLayoutRaster.Margin);
+            Assert.True(heroHeight >= 96f);
+            Assert.True(layout.Title > HomeLayoutRaster.WorkTop + heroHeight);
+            Assert.Equal(layout.Title + HomeLayoutRaster.WorkTitleHeight, layout.Caption);
+            Assert.True(layout.Play + HomeLayoutRaster.PlayHeight + HomeLayoutRaster.PickerHeight <= viewportHeight);
+            Assert.True(HomeLayoutRaster.EventsTop(layout.Play) > layout.Play + HomeLayoutRaster.PlayHeight + HomeLayoutRaster.PickerHeight);
         }
 
         [Theory]
-        [InlineData(390, 640, false)]
-        [InlineData(390, 640, true)]
-        [InlineData(540, 830, true)]
-        public void Event_cards_fit_above_fold_on_typical_screens(float width, float viewportHeight, bool neighbors)
+        [InlineData(320)]
+        [InlineData(390)]
+        [InlineData(540)]
+        public void Workshop_event_cards_fit_with_a_gap(float width)
         {
-            var hoop = HomeLayoutRaster.WorkHoop(width, viewportHeight, neighbors);
-            var work = HomeLayoutRaster.WorkText(hoop, neighbors);
-            var cardBottom = HomeLayoutRaster.TodayTop(work.Play) + HomeLayoutRaster.TodayHeaderHeight + HomeLayoutRaster.EventHeight;
+            var card = HomeLayoutRaster.EventWidth(width);
+            var right = width - HomeLayoutRaster.Margin - card;
+            Assert.True(card >= 44f);
             Assert.True(HomeLayoutRaster.EventHeight >= 44f);
-            Assert.True(cardBottom <= viewportHeight);
+            Assert.Equal(HomeLayoutRaster.EventGap, right - (HomeLayoutRaster.Margin + card), 3);
+            Assert.Equal(width - HomeLayoutRaster.Margin, right + card, 3);
         }
 
         [Theory]
-        [InlineData(320, 2)] [InlineData(320, 3)]
-        [InlineData(390, 2)] [InlineData(390, 3)]
-        [InlineData(540, 2)] [InlineData(540, 3)]
-        public void Event_hit_areas_fit_and_do_not_overlap(float width, int count)
+        [InlineData(0.35f)]
+        [InlineData(1f)]
+        [InlineData(3.2f)]
+        public void Workshop_art_preserves_aspect_inside_the_canvas(float aspect)
         {
-            var size = HomeLayoutRaster.EventWidth(width, count);
-            Assert.True(size >= 44f);
-            for (var i = 0; i < count; i++)
-            {
-                var x = HomeLayoutRaster.EventCenter(width, count, i);
-                Assert.InRange(x - size / 2f, HomeLayoutRaster.Margin - 0.001f, width);
-                Assert.InRange(x + size / 2f, 0f, width - HomeLayoutRaster.Margin + 0.001f);
-                if (i > 0)
-                {
-                    Assert.True(x - size / 2f >= HomeLayoutRaster.EventCenter(width, count, i - 1) + size / 2f - 0.001f);
-                }
-            }
+            var art = HomeLayoutRaster.PictureSize(350f, 260f, aspect);
+            Assert.Equal(aspect, art.Width / art.Height, 4);
+            Assert.InRange(art.Width, 0f, 350f * 0.72f + 0.001f);
+            Assert.InRange(art.Height, 0f, 260f * 0.68f + 0.001f);
         }
     }
 }
