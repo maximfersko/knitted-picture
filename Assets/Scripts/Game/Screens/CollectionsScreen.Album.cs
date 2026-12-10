@@ -28,7 +28,8 @@ namespace KnittedPicture.Game
             void BuildActions()
             {
                 const float height = 48f;
-                var count = progress.ExhibitionOpen ? 2 : 1;
+                var canPreview = FirstExhibitionPopup.IsAvailable(App);
+                var count = progress.ExhibitionOpen || canPreview ? 2 : 1;
                 var width = (cardW - (count - 1) * gap) / count;
                 var directory = Ui.Box(content, "AlbumTools", 16f, MenuStyle.Paper);
                 Ui.Place(directory.rectTransform, 20f, y, cardW, height);
@@ -39,6 +40,11 @@ namespace KnittedPicture.Game
                     var label = progress.ExhibitionDone(App.Today) ? L.T("Выставка") + " ✓" : L.T("Выставка");
                     var exhibition = Ui.TextButton(content, label, 20f + width + gap, y, width, height, MenuStyle.Accent, 15);
                     exhibition.OnClick(() => App.ShowPopup(new ExhibitionPopup(App, App.RefreshScreen)));
+                }
+                else if (canPreview)
+                {
+                    var first = Ui.TextButton(content, L.T("Первая витрина"), 20f + width + gap, y, width, height, MenuStyle.Accent, 15);
+                    first.OnClick(() => App.ShowPopup(new FirstExhibitionPopup(App)));
                 }
                 y += height + 14f;
             }

@@ -117,6 +117,10 @@ namespace KnittedPicture.Game
                 submit.OnClick(() => Submit(app, changed));
             }
 
+            if (FirstExhibitionPopup.IsAvailable(app))
+            {
+                AddLink(L.T("Первая витрина")).OnClick(() => app.ShowPopup(new FirstExhibitionPopup(app)));
+            }
             Finish(8);
         }
 
