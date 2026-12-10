@@ -15,13 +15,16 @@ namespace KnittedPicture.Core
         /// <summary>Посылка не чаще, чем раз в столько дней: редко играющим она не становится вторым подарком дня.</summary>
         public const int ComebackCooldown = 14;
 
+        public bool IsReturningAfterBreak(int today) =>
+            _data.lastDay >= 0 && today - _data.lastDay >= ComebackDays && _data.completed.Count > 0;
+
         /// <summary>
         /// Игрок зашёл в игру: если его не было ComebackDays дней и больше, ждёт посылка. Запоминает день.
         /// Часы назад посылку не дают и последний день не сдвигают назад.
         /// </summary>
         public bool Visit(int today)
         {
-            if (_data.lastDay >= 0 && today - _data.lastDay >= ComebackDays && _data.completed.Count > 0 && !_data.comebackPending &&
+            if (IsReturningAfterBreak(today) && !_data.comebackPending &&
                 today - _data.comebackLastDay >= ComebackCooldown)
             {
                 _data.comebackPending = true;

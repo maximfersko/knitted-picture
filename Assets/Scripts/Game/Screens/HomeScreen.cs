@@ -176,7 +176,20 @@ namespace KnittedPicture.Game
             var caption = overview ? missing > 0 ? L.F("Ещё {0} ★ до всех звёзд", missing) : progress.TotalStars + " ★"
                 : WorkCaption(level, data?.hard == true);
             Ui.Fit(Ui.Label(_workBlock, title, 30f, MenuStyle.Ink, Margin, positions.Title, W - 2f * Margin, HomeLayoutRaster.WorkTitleHeight), 17);
-            Ui.Fit(Ui.Label(_workBlock, caption, 14f, MenuStyle.Quiet, Margin, positions.Caption, W - 2f * Margin, 25f, false), 11);
+            var returnGoal = App.ShowReturnGoal && SelectedLevel == 0 && !overview && !completed &&
+                data != null && level == progress.CurrentLevel;
+            if (returnGoal)
+            {
+                caption = L.F("Уже связано: {0}/{1} · Следующая работа", progress.Data.completed.Count, progress.LevelCount);
+            }
+
+            var captionLabel = Ui.Label(_workBlock, caption, 14f, MenuStyle.Quiet, Margin, positions.Caption, W - 2f * Margin, 25f, false);
+            if (returnGoal)
+            {
+                captionLabel.gameObject.name = "ReturnGoal";
+            }
+
+            Ui.Fit(captionLabel, 11);
 
             var playWidth = W - 2f * Margin;
             var patternReady = progress.PatternOpen && !progress.PatternDone(App.Today);

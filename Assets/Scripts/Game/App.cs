@@ -61,6 +61,20 @@ namespace KnittedPicture.Game
         private Func<ScreenView>? _route;
         private Vector2Int _screenSize;
         private Rect _safeArea;
+        private int _returnGoalDay = -1;
+
+        internal bool ShowReturnGoal => _returnGoalDay >= 0 && _returnGoalDay == Today;
+
+        private bool VisitWorkshop()
+        {
+            var today = Today;
+            if (Progress.IsReturningAfterBreak(today))
+            {
+                _returnGoalDay = today;
+            }
+
+            return Progress.Visit(today);
+        }
 
         public static App? Instance { get; private set; }
 
@@ -414,11 +428,12 @@ namespace KnittedPicture.Game
             BuildCanvas();
             if (Progress.Data.introSeen)
             {
+                var comeback = VisitWorkshop();
                 ShowHome();
 
                 // После перерыва в 3+ дня — посылка от бабушки, за ней подарок дня. Иначе подарок дня встречает
                 // игрока сразу при входе — повод заходить каждый день.
-                if (Progress.Visit(Today))
+                if (comeback)
                 {
                     ShowPopup(new ComebackPopup(this, ShowDailyIfWaiting));
                 }
@@ -575,7 +590,7 @@ namespace KnittedPicture.Game
                 _pausedDay = -1;
 
                 // Вернулись после долгого перерыва, не перезапуская игру: посылка на главной.
-                var comeback = Progress.Visit(Today);
+                var comeback = VisitWorkshop();
                 if (_popups.Count > 0 || !(_screen is HomeScreen))
                 {
                     _newDayPending |= newDay;
@@ -584,6 +599,11 @@ namespace KnittedPicture.Game
 
                 if (comeback)
                 {
+                    if (newDay)
+                    {
+                        RefreshScreen();
+                    }
+
                     ShowPopup(new ComebackPopup(this, ShowDailyIfWaiting));
                 }
                 else if (newDay)
@@ -687,6 +707,11 @@ namespace KnittedPicture.Game
             }
 
             var level = Levels.Get(levelId);
+            if (!Progress.IsCompleted(levelId) && levelId == Progress.CurrentLevel)
+            {
+                _returnGoalDay = -1;
+            }
+
             var intro = Progress.TakeBoosterIntro(levelId);
             var attempt = Progress.NextAttempt(levelId);
 
@@ -1116,6 +1141,7 @@ namespace KnittedPicture.Game
         /// </summary>
         public void ResetProgress()
         {
+            _returnGoalDay = -1;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || KNITTED_QA
             if (ManualTestActive)
             {

@@ -211,6 +211,25 @@ namespace KnittedPicture.Core.Tests
         }
 
         [Fact]
+        public void Return_goal_detects_a_break_even_during_the_parcel_cooldown()
+        {
+            var p = Fresh();
+            Assert.False(p.IsReturningAfterBreak(100));
+            Assert.False(p.Visit(100));
+            Assert.False(p.IsReturningAfterBreak(105));
+            p.CompleteLevel(1, false, 3);
+            Assert.False(p.IsReturningAfterBreak(99));
+            Assert.False(p.IsReturningAfterBreak(102));
+            Assert.True(p.IsReturningAfterBreak(103));
+            Assert.False(p.ComebackPending);
+            Assert.True(p.Visit(103));
+            Assert.NotNull(p.ClaimComeback(new System.Random(4)));
+            Assert.False(p.IsReturningAfterBreak(103));
+            Assert.True(p.IsReturningAfterBreak(106));
+            Assert.False(p.Visit(106));
+        }
+
+        [Fact]
         public void Comeback_parcel_after_three_days_is_one_tier_higher_and_warms_next_level()
         {
             var p = Fresh();

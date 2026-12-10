@@ -359,6 +359,7 @@ namespace KnittedPicture
             ["Текущая работа"] = "Current piece",
             ["Уровни"] = "Levels",
             ["Все уровни"] = "All levels",
+            ["Уже связано: {0}/{1} · Следующая работа"] = "Knitted: {0}/{1} · Next project",
             ["Листай пяльце"] = "Swipe the hoop",
             ["К уровню {0}"] = "Back to level {0}",
             ["К обзору"] = "Back to overview",
