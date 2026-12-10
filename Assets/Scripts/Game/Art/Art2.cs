@@ -345,10 +345,35 @@ namespace KnittedPicture.Game
 
         public static Sprite Coin => ItemIcons.Get(ItemIcon.Coin, () => Get("coin2", MetaRaster.Coin));
 
-        /// <summary>Рамка альбома со своим узором и формой (номер рамки = стиль), квадрат; проём — FrameRaster.Opening.</summary>
-        public static Sprite Frame(int style) => Get("frame" + style, () => FrameRaster.Frame(style));
+        /// <summary>Рамка альбома со своим узором и формой (номер рамки = стиль), квадрат; проём зависит от стиля.</summary>
+        public static Sprite Frame(int style)
+        {
+            var key = "frame" + style;
+            if (style == 0 && (!Cache.TryGetValue(key, out var cached) || cached == null))
+            {
+                var oak = Resources.Load<Texture2D>("Gallery/TripoOakFrame");
+                if (oak != null)
+                {
+                    oak.mipMapBias = SharpBias;
+                    var sprite = Sprite.Create(oak, new Rect(0, 0, oak.width, oak.height),
+                        new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
+                    sprite.name = oak.name;
+                    Cache[key] = sprite;
+                    return sprite;
+                }
+            }
+
+            return Get(key, () => FrameRaster.Frame(style));
+        }
+
+        /// <summary>Размер рисунка: на базовой раме оставляем зазор под шнуровку.</summary>
+        internal static float FrameOpening(int frameStyle) => HasTensionedCanvas(frameStyle) ? 0.62f : FrameRaster.Opening;
 
         /// <summary>Частица эффекта живой рамки (FrameRaster.Mote): снежинка, лепесток, лист, искра, сердечко, бабочка, лапка, пузырёк.</summary>
+        internal static bool HasTensionedCanvas(int frameStyle) =>
+            frameStyle == 0 && Frame(frameStyle).texture.name == "TripoOakFrame";
+
+        /// <summary>Частица эффекта живой рамки (FrameRaster.Mote): снежинка, лепесток, лист, искра, сердечко, бабочка, пузырёк.</summary>
         public static Sprite FrameMote(int kind) => Get("frameMote" + kind, () => FrameRaster.Mote(kind));
 
         /// <summary>Завеса северного сияния поверх рамки (белая, красится): два рисунка лучей.</summary>

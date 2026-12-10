@@ -37,7 +37,7 @@ namespace KnittedPicture.Game
         private bool _celebrate = true;
         private Action? _onDone;
 
-        private KnitReplay(RectTransform parent, LevelData level, float cx, float cy, float size)
+        private KnitReplay(RectTransform parent, LevelData level, float cx, float cy, float size, bool separateCanvas)
         {
             _fxLayer = parent;
             _size = size;
@@ -52,21 +52,21 @@ namespace KnittedPicture.Game
 
             // 1. Бледный эскиз на весь размер: он же ловит тапы.
             var sketch = Root.gameObject.AddComponent<RawImage>();
-            sketch.texture = MiniPicture.TextureOf(level, faded: true, hero: true);
+            sketch.texture = MiniPicture.TextureOf(level, faded: true, hero: true, separateCanvas: separateCanvas);
             sketch.raycastTarget = true;
 
             // 2. Готовые ряды: маска от низа картинки, внутри готовая текстура во весь размер.
             _doneMask = BottomLeft(Ui.Node(Root, "Done"));
             _doneMask.gameObject.AddComponent<RectMask2D>();
             var doneImage = BottomLeft(Ui.Node(_doneMask, "Picture"));
-            AddPicture(doneImage, level);
+            AddPicture(doneImage, level, separateCanvas);
             doneImage.sizeDelta = new Vector2(_width, _height);
 
             // 3. Текущий ряд: узкая маска на высоте ряда, внутри та же текстура, сдвинутая на обратное смещение маски.
             _rowMask = BottomLeft(Ui.Node(Root, "Row"));
             _rowMask.gameObject.AddComponent<RectMask2D>();
             _rowImage = BottomLeft(Ui.Node(_rowMask, "Picture"));
-            AddPicture(_rowImage, level);
+            AddPicture(_rowImage, level, separateCanvas);
             _rowImage.sizeDelta = new Vector2(_width, _height);
 
             var tap = Root.gameObject.AddComponent<Tap>();
@@ -88,8 +88,8 @@ namespace KnittedPicture.Game
         }
 
         /// <summary>Картинка с таймлапсом, центр (cx, cy) в координатах parent; size — большая сторона, как у <see cref="MiniPicture.Create"/>.</summary>
-        public static KnitReplay Create(RectTransform parent, LevelData level, float cx, float cy, float size) =>
-            new KnitReplay(parent, level, cx, cy, size);
+        public static KnitReplay Create(RectTransform parent, LevelData level, float cx, float cy, float size, bool separateCanvas = false) =>
+            new KnitReplay(parent, level, cx, cy, size, separateCanvas);
 
         /// <summary>Корень вида: его размер равен размеру картинки, центр там, где его просили.</summary>
         public RectTransform Root { get; }
@@ -217,10 +217,10 @@ namespace KnittedPicture.Game
             return rt;
         }
 
-        private static void AddPicture(RectTransform rt, LevelData level)
+        private static void AddPicture(RectTransform rt, LevelData level, bool separateCanvas)
         {
             var raw = rt.gameObject.AddComponent<RawImage>();
-            raw.texture = MiniPicture.TextureOf(level, faded: false, hero: true);
+            raw.texture = MiniPicture.TextureOf(level, faded: false, hero: true, separateCanvas: separateCanvas);
             raw.raycastTarget = false;
         }
     }

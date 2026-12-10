@@ -127,10 +127,12 @@ namespace KnittedPicture.Game
                 layout.TitleH), 18);
 
             var hoopRoot = Ui.PlaceCenter(Ui.Node(Root, "Hoop"), W / 2f, hoopY + hoop / 2f, hoop, hoop);
-            var mount = MiniPicture.Framed(hoopRoot, app.Progress.SelectedFrame.Id, hoop, null, effects: false);
+            var frameId = app.Progress.SelectedFrame.Id;
+            var mount = MiniPicture.Framed(hoopRoot, frameId, hoop, null, effects: false);
             mount.raycastTarget = false;
-            var imageSize = hoop * FrameRaster.Opening;
-            var replay = KnitReplay.Create(hoopRoot, level, hoop / 2f, hoop / 2f, imageSize);
+            var imageSize = hoop * Art2.FrameOpening(frameId);
+            var replay = KnitReplay.Create(hoopRoot, level, hoop / 2f, hoop / 2f, imageSize,
+                separateCanvas: Art2.HasTensionedCanvas(frameId));
             replay.Celebrate = false;
             void ReplayAgain()
             {

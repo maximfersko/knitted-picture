@@ -25,7 +25,8 @@ namespace KnittedPicture.Game
             var holder = Ui.Place(Ui.Node(Card, "Replay"), (CardWidth - s) / 2f, Cursor, s, s);
             var frame = Ui.Image(holder, "Frame", Art2.Frame(frameId), Color.white);
             Ui.Place(frame.rectTransform, 0, 0, s, s);
-            var replay = KnitReplay.Create(holder, level, s / 2f, s / 2f, s * FrameRaster.Opening);
+            var replay = KnitReplay.Create(holder, level, s / 2f, s / 2f, s * Art2.FrameOpening(frameId),
+                separateCanvas: Art2.HasTensionedCanvas(frameId));
             FrameFx.Attach(holder, frameId, s, lite: false);
             Space(s + 16f);
 

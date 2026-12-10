@@ -27,13 +27,13 @@ namespace KnittedPicture.Game
         /// <summary>
         /// Текстура миниатюры уровня из кэша по содержимому, виду и классу размера.
         /// </summary>
-        internal static Texture2D TextureOf(LevelData level, bool faded, bool hero = false)
+        internal static Texture2D TextureOf(LevelData level, bool faded, bool hero = false, bool separateCanvas = false)
         {
-            var key = ContentKey(level) + (faded ? ":f" : ":d") + (hero ? ":hero" : ":small");
+            var key = ContentKey(level) + (faded ? ":f" : ":d") + (hero ? ":hero" : ":small") + (separateCanvas ? ":tension" : "");
             if (!Textures.TryGetValue(key, out var texture) || texture == null)
             {
                 if (hero) { TrimHero(); }
-                texture = Art.PictureTexture(level, done: !faded, maxSize: hero ? 512 : 224, artwork: true);
+                texture = Art.PictureTexture(level, done: !faded, maxSize: hero ? 512 : 224, artwork: true, separateCanvas: separateCanvas);
                 Textures[key] = texture;
             }
 
@@ -68,9 +68,9 @@ namespace KnittedPicture.Game
             }
         }
 
-        public static RawImage Create(RectTransform parent, LevelData level, float cx, float cy, float size, bool faded = false)
+        public static RawImage Create(RectTransform parent, LevelData level, float cx, float cy, float size, bool faded = false, bool separateCanvas = false)
         {
-            var texture = TextureOf(level, faded);
+            var texture = TextureOf(level, faded, separateCanvas: separateCanvas);
 
             var rt = Ui.Node(parent, "Mini");
             var raw = rt.gameObject.AddComponent<RawImage>();
@@ -148,7 +148,7 @@ namespace KnittedPicture.Game
             Ui.Place(image.rectTransform, 0, 0, size, size);
             if (level != null)
             {
-                Create(root, level, size / 2f, size / 2f, size * FrameRaster.Opening);
+                Create(root, level, size / 2f, size / 2f, size * Art2.FrameOpening(frameId), separateCanvas: Art2.HasTensionedCanvas(frameId));
             }
 
             if (effects)
@@ -186,7 +186,7 @@ namespace KnittedPicture.Game
                 }
                 else if (!level.mystery)
                 {
-                    Create(root, level, center, center, size * FrameRaster.Opening, faded: true);
+                    Create(root, level, center, center, size * Art2.FrameOpening(0), faded: true, separateCanvas: Art2.HasTensionedCanvas(0));
                 }
                 else
                 {
