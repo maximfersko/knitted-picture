@@ -67,6 +67,12 @@ namespace KnittedPicture.Game
             const float gap = 12f;
             var slotW = Mathf.Floor((Inner - 2f * gap) / 3f);
             var size = Mathf.Min(slotW, 110f);
+            var display = Ui.Box(Card, "ExhibitionShelf", 12f, Palette.Hex("#EADBC5"));
+            Ui.Place(display.rectTransform, 18f, Cursor - 6f, Inner + 12f, size + 19f);
+            var backing = Ui.Box(display.rectTransform, "ExhibitionLinen", 9f, Palette.Hex("#F7EFDF"));
+            Ui.Place(backing.rectTransform, 3f, 3f, Inner + 6f, size + 9f);
+            var ledge = Ui.Box(display.rectTransform, "ExhibitionLedge", 3f, Palette.Hex("#C5A781"));
+            Ui.Place(ledge.rectTransform, 3f, size + 9f, Inner + 6f, 6f);
             var top = Cursor;
             var total = 0;
             for (var i = 0; i < Exhibition.Pictures; i++)

@@ -29,7 +29,8 @@ namespace KnittedPicture.Game
                 const float height = 48f;
                 var count = progress.ExhibitionOpen ? 2 : 1;
                 var width = (cardW - (count - 1) * gap) / count;
-                MenuStyle.Rule(content, 20f, y, cardW);
+                var directory = Ui.Box(content, "AlbumTools", 16f, MenuStyle.Paper);
+                Ui.Place(directory.rectTransform, 20f, y, cardW, height);
                 var frames = Ui.TextButton(content, L.T("Рамки"), 20f, y, width, height, MenuStyle.Accent, 15);
                 frames.OnClick(() => App.ShowPopup(new FramesPopup(App)));
                 if (progress.ExhibitionOpen)
@@ -38,9 +39,10 @@ namespace KnittedPicture.Game
                     var exhibition = Ui.TextButton(content, label, 20f + width + gap, y, width, height, MenuStyle.Accent, 15);
                     exhibition.OnClick(() => App.ShowPopup(new ExhibitionPopup(App, App.RefreshScreen)));
                 }
-                MenuStyle.Rule(content, 20f, y + height, cardW);
-                y += height + 20f;
+                y += height + 14f;
             }
+
+            BuildActions();
 
             for (var c = 0; c < Collections.All.Length; c++)
             {
@@ -111,14 +113,6 @@ namespace KnittedPicture.Game
                 }
 
                 y += cardH + 18f;
-                if (c == 0)
-                {
-                    BuildActions();
-                }
-            }
-            if (Collections.All.Length == 0)
-            {
-                BuildActions();
             }
 
             // Подсветка новой картинки — один раз.
