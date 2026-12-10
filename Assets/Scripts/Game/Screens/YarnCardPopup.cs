@@ -86,9 +86,7 @@ namespace KnittedPicture.Game
                 : !open ? (L.F("с ур. {0}", YarnCatalog.PerksFromLevel), Palette.Track, Palette.Ink3)
                 : active ? (L.T("работает"), Palette.Primary, Color.white)
                 : (L.T("не на спицах"), Palette.Track, Palette.Ink2);
-            // Пояснение только там, где без него не понять: где взять ненайденный моток.
-            // Остальное и так видно по статусу и кнопке «Взять в работу».
-            var hint = !owned ? yarn.Seasonal ? L.T("Только за финал «Вязального сезона» своего времени года") : L.T("Выпадает за новые картинки, в сундуке и в подарке дня") : null;
+
             var working = owned && open && active;
             BeginSection(L.T("Бонус"), active && open);
             var iconBack = Ui.Image(_box!, "IconBack", Art.Circle, PerkSoft(perk));
@@ -109,11 +107,17 @@ namespace KnittedPicture.Game
             Ui.Fit(Ui.Label(_box!, YarnCatalog.PerkTitle(perk), 16, Palette.Ink, 54, _boxY, titleW, 28, true, TextAnchor.MiddleLeft), 11);
             _boxY += 36f;
             SectionText(YarnCatalog.PerkSentence(perk, power), 14, working ? Palette.Ink : Palette.Ink2, true);
-            if (hint != null)
-            {
-                SectionText(hint, 12, Palette.Ink3, false);
-            }
             EndSection();
+            if (!owned)
+            {
+                AddMenuPrimary(L.T("Как получить"), 44).OnClick(() =>
+                {
+                    if (IsOpen && !progress.HasYarn(yarnId))
+                    {
+                        app.ShowPopup(new InfoPopup(app, L.T("Как получить"), YarnSource(yarn), menu: true));
+                    }
+                });
+            }
 
             // Раздел «Уровень мотка»: сколько собрано, как поднять и что даст следующий уровень.
             if (owned)
@@ -176,6 +180,24 @@ namespace KnittedPicture.Game
             }
 
             Finish(18);
+        }
+
+        private static string YarnSource(YarnInfo yarn)
+        {
+            if (yarn.Seasonal)
+            {
+                foreach (SeasonTheme theme in System.Enum.GetValues(typeof(SeasonTheme)))
+                {
+                    if (Season.Step(Season.Steps - 1, theme).Reward.Yarn == yarn.Id)
+                    {
+                        return L.F("Моток за ступень {0} события «{1}».", Season.Steps - 1, Season.Name(theme));
+                    }
+                }
+
+                return L.T("Награда «Вязального сезона» своего времени года.");
+            }
+
+            return L.T("Моток может выпасть случайно за новую картинку, из сундука или подарка дня. Конкретный моток не гарантирован.");
         }
 
         private void BuildSwatch(YarnInfo yarn, YarnInfo? compare)

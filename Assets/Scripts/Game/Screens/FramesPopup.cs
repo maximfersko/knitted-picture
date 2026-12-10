@@ -184,12 +184,35 @@ namespace KnittedPicture.Game
 
             if (frame.Source != FrameSource.Shop)
             {
-                // Не продаётся: откуда она берётся.
-                var how = frame.Source == FrameSource.Season ? L.T("финал сезона") : L.F("все звёзды «{0}»", Collections.All[frame.Tag].Name);
-                Ui.Lock(cell, MenuStyle.Quiet, 14f, by + bh / 2f, 14);
-                var label = Ui.Label(cell, how, 11, MenuStyle.Quiet, 24f, by, w - 28f, bh, true, TextAnchor.MiddleLeft);
-                label.lineSpacing = 0.85f;
-                Ui.Fit(label, 8);
+                var source = ActionButton(L.T("Как получить"), MenuStyle.Paper, MenuStyle.Line, MenuStyle.Ink);
+                source.OnClick(() =>
+                {
+                    if (!IsOpen || app.Progress.FrameOwned(frame.Id))
+                    {
+                        return;
+                    }
+
+                    _disarm?.Invoke();
+                    string requirement;
+                    if (frame.Source == FrameSource.Season)
+                    {
+                        requirement = L.F("Рамка за ступень {0} события «{1}».", Season.Steps, Season.Name((SeasonTheme)frame.Tag));
+                    }
+                    else
+                    {
+                        var collection = Collections.All[frame.Tag];
+                        var stars = 0;
+                        for (var id = collection.FirstLevel; id <= collection.LastLevel; id++)
+                        {
+                            stars += progress.StarsOf(id);
+                        }
+
+                        requirement = L.F("Собери по три звезды на всех работах коллекции «{0}». У тебя {1}/{2} ★.",
+                            collection.Name, stars, collection.Count * 3);
+                    }
+
+                    app.ShowPopup(new InfoPopup(app, frame.Name, requirement, menu: true));
+                });
                 return;
             }
 

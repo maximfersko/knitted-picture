@@ -37,7 +37,8 @@ namespace KnittedPicture.Game
             YarnView.Create(Card, yarn, CardWidth / 2f + art / 2f + 10f, Cursor + art / 2f, art * 0.8f, true, animate: false);
             Space(art + 10f);
             AddTitle(Season.Name(theme), 22);
-            AddText(L.F("Финал: рамка «{0}» и моток «{1}»", frame.Name, yarn.Name), 13, 2);
+            AddText(L.F("Ступень {0}: моток «{1}» · Ступень {2}: рамка «{3}»",
+                Season.Steps - 1, yarn.Name, Season.Steps, frame.Name), 13, 2);
             AddLimit(() => L.F("Сезон закончится через {0}", Limits.ResetIn(Limits.SeasonEnd(app.Today))));
 
             // Очки до следующей ступени.
