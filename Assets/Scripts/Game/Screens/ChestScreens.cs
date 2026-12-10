@@ -43,6 +43,7 @@ namespace KnittedPicture.Game
         private readonly RectTransform _button;
         private readonly Text _buttonLabel;
         private readonly CanvasGroup _buttonGroup;
+        private readonly GameObject _skipOpening;
         private readonly List<RectTransform> _tray = new List<RectTransform>();
         private readonly List<(RectTransform root, RectTransform visual, CanvasGroup group, Image outline)> _cards =
             new List<(RectTransform, RectTransform, CanvasGroup, Image)>();
@@ -54,7 +55,10 @@ namespace KnittedPicture.Game
         private bool _selectable;
         private Action? _confirm;
         private bool _confirming;
-        private bool _canSkipReveal;
+        private bool _coinsShown;
+        private readonly List<(GameObject? model, RectTransform? sprite)> _coinFlights =
+            new List<(GameObject?, RectTransform?)>();
+        private const int CoinFlightMotion = 54;
         private const int CardMotion = 51;
         private const int ChestMotion = 52;
 
@@ -109,6 +113,10 @@ namespace KnittedPicture.Game
             _buttonGroup = _button.gameObject.AddComponent<CanvasGroup>();
             _buttonGroup.alpha = 0f;
             _buttonGroup.blocksRaycasts = false;
+            var skip = Ui.TextButton(_stage, L.T("Пропустить"), 24f, _h - 84f, _w - 48f, 48f, Color.white, 15f);
+            _skipOpening = skip.gameObject;
+            _skipOpening.SetActive(false);
+            skip.OnClick(SkipOpening);
             tap.OnClick(() =>
             {
                 if (!IsOpen || _confirming || _confirm == null)
@@ -178,14 +186,15 @@ namespace KnittedPicture.Game
 
         private void OnStageTap()
         {
-            if (_step == Step.Opening && _canSkipReveal)
+            if (_step == Step.Opening)
             {
-                if (_chest.FinishOpen()) { SettleChest(instant: true); }
+                SkipOpening();
                 return;
             }
             if (_step != Step.Closed) { return; }
 
             _step = Step.Opening;
+            _skipOpening.SetActive(!Tweens.Calm);
             var chestRoot = _chest.Root;
             Tweens.Kill(chestRoot, ChestMotion);
             chestRoot.GetComponent<CanvasGroup>().alpha = 1f;
@@ -207,6 +216,17 @@ namespace KnittedPicture.Game
             }, Ease.InCubic, RevealChest, channel: ChestMotion);
         }
 
+        /// <summary>Сразу показывает ту же раскладку, даже если крышка ещё не начала открываться.</summary>
+        private void SkipOpening()
+        {
+            if (!IsOpen || _step != Step.Opening || !_chest.FinishOpen())
+            {
+                return;
+            }
+
+            SettleChest(instant: true);
+        }
+
         private void RevealChest()
         {
             if (!IsOpen || _step != Step.Opening) { return; }
@@ -215,7 +235,6 @@ namespace KnittedPicture.Game
             {
                 if (!Tweens.Calm && _step == Step.Opening)
                 {
-                    _canSkipReveal = true;
                     var from = chest.anchoredPosition;
                     Tweens.Run(chest, 0.36f, t =>
                     {
@@ -228,6 +247,7 @@ namespace KnittedPicture.Game
             }
 
             _step = Step.Closed;
+            _skipOpening.SetActive(false);
             chest.anchoredPosition = new Vector2(chest.anchoredPosition.x, -_h * 0.42f);
             chest.localScale = Vector3.one;
             Tweens.Kill(_hintGroup);
@@ -237,7 +257,13 @@ namespace KnittedPicture.Game
         private void SettleChest(bool instant = false)
         {
             if (!IsOpen || _step != Step.Opening) { return; }
-            _canSkipReveal = false;
+            if (instant)
+            {
+                StopCoinFlights();
+                Tweens.Kill(_hintGroup);
+                _hintGroup.alpha = 0f;
+            }
+
             var chest = _chest.Root;
             Tweens.Kill(chest, ChestMotion);
             var from = chest.anchoredPosition;
@@ -247,8 +273,13 @@ namespace KnittedPicture.Game
             void Arrived()
             {
                 if (!IsOpen || _step != Step.Opening) { return; }
-                ShowCoins(instant);
-                if (Tweens.Calm || instant) { ShowBoosters(); }
+                if (!_coinsShown)
+                {
+                    _coinsShown = true;
+                    ShowCoins(instant);
+                }
+
+                if (Tweens.Calm || instant) { ShowBoosters(instant); }
                 else
                 {
                     Tweens.Delay(_stage, 0.48f, () =>
@@ -343,6 +374,8 @@ namespace KnittedPicture.Game
             {
                 var coin = _rewards.Booster(null);
                 var sprite = coin == null ? Ui.Coin(_stage, 0, 0, 24) : null;
+                var flight = (coin, sprite);
+                _coinFlights.Add(flight);
                 var spread = (i - (flyers - 1) / 2f) / flyers;
                 var peak = from + new Vector3(spread * 160f * unit, 65f * unit, 0);
                 var angle = spread * 70f;
@@ -365,10 +398,31 @@ namespace KnittedPicture.Game
                     }
                 }, Ease.OutCubic, () =>
                 {
-                    _rewards.Remove(coin);
-                    if (sprite != null) { UnityEngine.Object.Destroy(sprite.gameObject); }
+                    _coinFlights.Remove(flight);
+                    RemoveFlight(flight);
                     if (IsOpen) { Sfx.Play(Sound.Coin, 0.25f); }
-                }, i * 0.035f);
+                }, i * 0.035f, channel: CoinFlightMotion);
+            }
+        }
+
+        private void StopCoinFlights()
+        {
+            Tweens.Kill(_stage, CoinFlightMotion);
+            foreach (var flight in _coinFlights)
+            {
+                RemoveFlight(flight);
+            }
+
+            _coinFlights.Clear();
+        }
+
+        private void RemoveFlight((GameObject? model, RectTransform? sprite) flight)
+        {
+            _rewards.Remove(flight.model);
+            if (flight.sprite != null)
+            {
+                flight.sprite.gameObject.SetActive(false);
+                UnityEngine.Object.Destroy(flight.sprite.gameObject);
             }
         }
 
@@ -401,11 +455,11 @@ namespace KnittedPicture.Game
         }
 
         /// <summary>Проявляет карточку и сообщает о завершении её входа.</summary>
-        private void EnterCard(RectTransform visual, CanvasGroup group, GameObject? item, float delay, Action arrived)
+        private void EnterCard(RectTransform visual, CanvasGroup group, GameObject? item, float delay, Action arrived, bool instant = false)
         {
             var target = visual.TransformPoint(new Vector3(0, CardH / 2f - CardItemY, 0));
             _rewardObjects.Add(item);
-            if (Tweens.Calm)
+            if (Tweens.Calm || instant)
             {
                 group.alpha = 1f;
                 if (item != null) { _rewards.Position(item, target, CardItemScale); }
@@ -576,10 +630,11 @@ namespace KnittedPicture.Game
 
         // ---------- Шаг 1: бустер ----------
 
-        private void ShowBoosters()
+        private void ShowBoosters(bool instant = false)
         {
             RewardFlightArea();
             _step = Step.Boosters;
+            _skipOpening.SetActive(false);
             _stepTitle.text = L.T("Выбери бустер");
             var count = _contents.BoosterCount;
             _description.text = L.F("Выбери 1 из {0}. Тапни, чтобы узнать, что он делает", _contents.Boosters.Length);
@@ -602,7 +657,7 @@ namespace KnittedPicture.Game
                 EnterCard(visual, group, item, i * 0.08f, () =>
                 {
                     if (IsOpen && _step == Step.Boosters && --remaining == 0) { _selectable = true; RewardRowArea(); }
-                });
+                }, instant);
             }
 
             _confirm = () =>

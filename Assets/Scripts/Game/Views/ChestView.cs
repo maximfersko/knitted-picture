@@ -109,7 +109,19 @@ namespace KnittedPicture.Game
             return _preview.Open(opened);
         }
 
-        public bool FinishOpen() => _preview.FinishOpen();
+        public bool FinishOpen()
+        {
+            if (!_preview.FinishOpen())
+            {
+                return false;
+            }
+
+            _breathing = false;
+            Tweens.Kill(_pose, 41);
+            _pose.localRotation = Quaternion.identity;
+            Shine(0.6f, Tweens.Calm ? 0f : 0.16f);
+            return true;
+        }
 
         /// <summary>Пыль и пушинки пряжи медленно поднимаются из сундука и тают.</summary>
         public void Fluff(RectTransform layer, Color[] colors, int count)
