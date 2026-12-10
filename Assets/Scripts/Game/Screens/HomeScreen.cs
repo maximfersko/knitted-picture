@@ -359,14 +359,21 @@ namespace KnittedPicture.Game
             public WorkshopTodayPopup(App app) : base(app, bottomSheet: true, menu: true)
             {
                 AddTitle(L.T("Сегодня"));
-                AddSecondary(L.T("Подарок"), Icon.Gift).OnClick(() =>
+                var progress = app.Progress;
+                var giftReady = progress.CanClaimDaily(app.Today);
+                var missionsReady = progress.MissionsOpen && progress.CanClaimMissions(app.Today);
+                var gift = giftReady ? AddPrimary(L.T("Подарок готов")) : AddSecondary(L.T("Подарок"), Icon.Gift);
+                gift.OnClick(() =>
                 {
                     Close();
                     app.ShowPopup(new DailyGiftPopup(app, app.ShowHome));
                 });
-                if (app.Progress.MissionsOpen)
+                if (progress.MissionsOpen)
                 {
-                    AddSecondary(L.T("Задания")).OnClick(() =>
+                    var missions = missionsReady && !giftReady
+                        ? AddPrimary(L.T("Награда за задания готова"))
+                        : AddSecondary(L.T("Задания"));
+                    missions.OnClick(() =>
                     {
                         Close();
                         app.ShowPopup(new MissionsPopup(app, app.ShowHome));

@@ -856,8 +856,9 @@ namespace KnittedPicture.Game
             var h = H - 64f;
             var content = Ui.Scroll(Root, 0, 64, W, h);
             var y = 6f;
-            y = BuildChest(content, y) + 28f;
+            y = BuildChest(content, y) + 18f;
             y = BuildPrizes(content, y) + 16f;
+            y = BuildChestRoute(content, y) + 16f;
             content.sizeDelta = new Vector2(W, Mathf.Max(y + 24f, h));
         }
 
@@ -865,7 +866,7 @@ namespace KnittedPicture.Game
         {
             var progress = App.Progress;
             var cardW = W - 32f;
-            const float cardH = 486f;
+            const float cardH = 376f;
             var card = Ui.Card(content, "ChestCard", 16, y, cardW, cardH, 14, MenuStyle.Paper, MenuStyle.Line, 1f);
 
             var rarity = progress.NextChestRarity;
@@ -924,7 +925,6 @@ namespace KnittedPicture.Game
             }
 
             BuildInside(card, cardW, 296f, rarity);
-            BuildCycle(card, cardW, 376f);
             return y + cardH;
         }
 
@@ -972,6 +972,18 @@ namespace KnittedPicture.Game
         /// Путь из четырёх сундуков: открытые с галочкой, текущий в кольце, у каждого — цвет и подпись редкости
         /// (большие крупнее). Под путём — сколько осталось до ближайшего эпического и легендарного.
         /// </summary>
+        private float BuildChestRoute(RectTransform content, float y)
+        {
+            var cardW = W - 32f;
+            const float height = 152f;
+            var card = Ui.Card(content, "ChestRoute", 16f, y, cardW, height, 14f,
+                MenuStyle.Paper, MenuStyle.Line, 1f);
+            Ui.Fit(Ui.Label(card, L.T("Путь сундуков"), 16, MenuStyle.Ink, 16, 8, cardW - 32, 22,
+                true, TextAnchor.MiddleLeft), 12);
+            BuildCycle(card, cardW, 36f);
+            return y + height;
+        }
+
         private void BuildCycle(RectTransform card, float cardW, float y)
         {
             var opened = App.Progress.ChestsOpened;
