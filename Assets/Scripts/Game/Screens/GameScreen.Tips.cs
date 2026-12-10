@@ -306,7 +306,7 @@ namespace KnittedPicture.Game
                 }
             }
 
-            ShowTip(_level.tip, firstCell, false, outlineTarget: firstCell != null);
+            ShowTip(IntroTip, firstCell, false, outlineTarget: firstCell != null);
         }
 
         /// <summary>

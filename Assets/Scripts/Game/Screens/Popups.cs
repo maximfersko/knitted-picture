@@ -711,10 +711,13 @@ namespace KnittedPicture.Game
 
             ListSpace(12f);
             AddSection(L.T("Подсказки"));
-            var hints = Group(1, rowHeight);
+            var hints = Group(2, rowHeight);
             ToggleRow(hints, 0, KnittedPicture.Game.Icon.Hand, Palette.Primary, L.T("Подсказка хода"),
                 () => data.idleHints, on => Set(() => data.idleHints = on),
                 L.T("Нужный клубок засветится, если долго нет хода"), rowHeight);
+            ToggleRow(hints, 1, KnittedPicture.Game.Icon.Hand, Palette.Primary, L.T("Предпросмотр по тапу"),
+                () => data.tapPreview, on => Set(() => data.tapPreview = on),
+                L.T("Первый тап покажет цели, второй отправит клубок"), rowHeight);
 
             // Крупный текст ложится на новые подписи: экран под шторкой перестраивается, когда она закрыта.
             Closed = () =>

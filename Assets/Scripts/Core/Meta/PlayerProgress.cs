@@ -120,6 +120,9 @@ namespace KnittedPicture.Core
         /// <summary>Удобство: рука-подсказка, если долго нет хода (на первых уровнях — всегда, это обучение).</summary>
         public bool idleHints = true;
 
+        /// <summary>Первое касание клубка показывает цели, повторное подтверждает ход.</summary>
+        public bool tapPreview;
+
         /// <summary>Удобство: экономия заряда — 30 кадров в секунду вместо 60.</summary>
         public bool batterySaver;
 
@@ -148,6 +151,7 @@ namespace KnittedPicture.Core
             reduceMotion = reduceMotion,
             largeText = largeText,
             idleHints = idleHints,
+            tapPreview = tapPreview,
             batterySaver = batterySaver,
             remindersOn = remindersOn,
             remindersAsked = remindersAsked,

@@ -379,7 +379,10 @@ namespace KnittedPicture.Core
         }
 
         /// <summary>Можно ли сейчас тапнуть колонку обычным тапом.</summary>
-        public bool CanTap(int column) => Check(column, 0, false) == RejectReason.None;
+        public bool CanTap(int column) => TapRejection(column) == RejectReason.None;
+
+        /// <summary>Причина отказа без хода, буфера и изменения истории.</summary>
+        public RejectReason TapRejection(int column) => Check(column, 0, false);
 
         /// <summary>Отправить передний клубок колонки на станок (или развязать его узелок).</summary>
         public MoveResult TapColumn(int column) => Take(column, 0, false);

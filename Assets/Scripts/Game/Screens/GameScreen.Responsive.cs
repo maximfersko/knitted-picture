@@ -18,6 +18,12 @@ namespace KnittedPicture.Game
         private int _previewColumn = -1;
         private int _previewSpool = -1;
         private float _previewAt;
+        private bool _previewByTap;
+        private bool TapPreviewEnabled => App.Progress.Data.tapPreview;
+
+        private string IntroTip => TapPreviewEnabled && _level.id == 1
+            ? "Тапни клубок, чтобы увидеть цели. Тапни его ещё раз, чтобы сделать ход"
+            : _level.tip;
         private float _previewRefresh;
         private float _mysteryPeekLeft;
         private int _knotTone;
@@ -71,7 +77,33 @@ namespace KnittedPicture.Game
             base.Dispose();
         }
 
-        private void BeginPreview(int column, int spoolId)
+        /// <summary>Первый тап только показывает цели; подтверждение снова проверяет текущий ход.</summary>
+        private void OnPreviewTap(int column, int spoolId)
+        {
+            if (_ended || _failShown || _finishing || _scissors || App.HasPopups)
+            {
+                return;
+            }
+
+            var rejection = _game.TapRejection(column);
+            if (rejection != RejectReason.None)
+            {
+                CancelResponsiveInput();
+                Deny(column, 0, rejection);
+                return;
+            }
+
+            if (_previewByTap && _previewColumn == column && _previewSpool == spoolId)
+            {
+                OnSpoolTap(column, 0);
+                return;
+            }
+
+            BeginPreview(column, spoolId, byTap: true);
+            UpdateResponsiveInput(0f);
+        }
+
+        private void BeginPreview(int column, int spoolId, bool byTap = false)
         {
             CancelResponsiveInput();
             if (_ended || _failShown || _finishing || _scissors || App.HasPopups)
@@ -81,7 +113,8 @@ namespace KnittedPicture.Game
 
             _previewColumn = column;
             _previewSpool = spoolId;
-            _previewAt = Time.unscaledTime + 0.22f;
+            _previewByTap = byTap;
+            _previewAt = byTap ? 0f : Time.unscaledTime + 0.22f;
             _previewRefresh = 0f;
         }
 
@@ -94,6 +127,7 @@ namespace KnittedPicture.Game
 
             _previewColumn = -1;
             _previewSpool = -1;
+            _previewByTap = false;
             ClearPreviewMarks();
         }
 
@@ -139,7 +173,8 @@ namespace KnittedPicture.Game
             }
 
             var column = _game.Column(_previewColumn);
-            if (column.Count == 0 || column[0].Id != _previewSpool)
+            if (column.Count == 0 || column[0].Id != _previewSpool ||
+                (_previewByTap && (!TapPreviewEnabled || !_game.CanTap(_previewColumn))))
             {
                 EndPreview(_previewSpool);
                 return;
@@ -153,6 +188,15 @@ namespace KnittedPicture.Game
 
             _previewRefresh = 0.1f;
             _previewTargets.Clear();
+            if (_previewByTap)
+            {
+                var selected = FindFieldView(_previewSpool);
+                if (selected != null)
+                {
+                    _previewTargets.Add(selected.Root);
+                }
+            }
+
             var preview = ResponsiveInput.Preview(_game, _previewColumn);
             foreach (var stitch in preview.Stitches)
             {

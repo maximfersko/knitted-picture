@@ -322,10 +322,20 @@ namespace KnittedPicture.Game
                     {
                         tap.Pressed += () =>
                         {
-                            BeginPreview(columnIndex, spoolId);
-                            gestureEpoch = _previewSpool == spoolId ? _inputEpoch : -1;
+                            if (TapPreviewEnabled)
+                            {
+                                gestureEpoch = _inputEpoch;
+                            }
+                            else
+                            {
+                                BeginPreview(columnIndex, spoolId);
+                                gestureEpoch = _previewSpool == spoolId ? _inputEpoch : -1;
+                            }
                         };
-                        tap.Released += () => EndPreview(spoolId);
+                        tap.Released += () =>
+                        {
+                            if (!_previewByTap) { EndPreview(spoolId); }
+                        };
                     }
                     tap.OnClick(() =>
                     {
@@ -337,7 +347,14 @@ namespace KnittedPicture.Game
                         var current = _game.Column(columnIndex);
                         if (depth < current.Count && current[depth].Id == spoolId)
                         {
-                            OnSpoolTap(columnIndex, depth);
+                            if (!tap.FireOnPress && depth == 0 && TapPreviewEnabled)
+                            {
+                                OnPreviewTap(columnIndex, spoolId);
+                            }
+                            else
+                            {
+                                OnSpoolTap(columnIndex, depth);
+                            }
                         }
                     });
                     _field.Add(new FieldSpool(view, spool.Id, c, d));

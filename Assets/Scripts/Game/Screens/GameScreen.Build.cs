@@ -41,8 +41,8 @@ namespace KnittedPicture.Game
                         _introTipPending = false;
                         HideTip();
                         var info = string.IsNullOrEmpty(_level.tip) ? _introStatusText
-                            : string.IsNullOrEmpty(_introStatusText) ? _level.Tip
-                            : _level.Tip + "\n\n" + _introStatusText;
+                            : string.IsNullOrEmpty(_introStatusText) ? L.T(IntroTip)
+                            : L.T(IntroTip) + "\n\n" + _introStatusText;
                         App.ShowPopup(new InfoPopup(App, L.T("Подсказка уровня"), info, menu: true));
                     }
                 });
