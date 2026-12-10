@@ -55,6 +55,11 @@ namespace KnittedPicture.Core
             d.introsShown ??= new System.Collections.Generic.List<int>();
             d.stars ??= new System.Collections.Generic.List<int>();
             d.bestTaps ??= new System.Collections.Generic.List<int>();
+            d.dailyClaimedDays ??= new System.Collections.Generic.List<int>();
+            if (d.dailyClaims > 0 && d.dailyLastDay >= 0 && !d.dailyClaimedDays.Contains(d.dailyLastDay))
+            {
+                d.dailyClaimedDays.Add(d.dailyLastDay);
+            }
             d.cleanWins ??= new System.Collections.Generic.List<int>();
             d.yarns ??= new System.Collections.Generic.List<int>();
             d.missionKinds ??= new System.Collections.Generic.List<int>();

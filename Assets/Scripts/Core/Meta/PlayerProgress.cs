@@ -54,6 +54,7 @@ namespace KnittedPicture.Core
 
         /// <summary>День (с 1970 года), когда последний раз забран ежедневный подарок.</summary>
         public int dailyLastDay = -10;
+        public List<int> dailyClaimedDays = new List<int>();
 
         /// <summary>Сколько дней подряд забран подарок и лучшая такая серия.</summary>
         public int dailyStreak;

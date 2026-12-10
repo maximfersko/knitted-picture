@@ -224,7 +224,7 @@ namespace KnittedPicture.Game
             }
             else
             {
-                var next = Limits.StartOfDay(_lastClaim + 1);
+                var next = Limits.StartOfDay(progress.NextDailyGiftDay(_day));
                 AddLimit(() => L.F("Следующий подарок через {0}", Limits.ResetIn(next)));
                 AddMenuPrimary(L.T("Понятно"), 52f).OnClick(Close);
             }

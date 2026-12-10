@@ -507,6 +507,41 @@ namespace KnittedPicture.Core.Tests
         }
 
         [Fact]
+        public void Daily_gift_dates_are_not_reused_after_clock_corrections_or_reload()
+        {
+            var rng = new Random(23);
+            var p = Fresh();
+            Assert.NotNull(p.ClaimDaily(120, rng));
+            Assert.NotNull(p.ClaimDaily(122, rng));
+            Assert.NotNull(p.ClaimDaily(450, rng));
+            Assert.NotNull(p.ClaimDaily(119, rng));
+            Assert.False(p.CanClaimDaily(120));
+            Assert.Equal(121, p.NextDailyGiftDay(120));
+            Assert.NotNull(p.ClaimDaily(121, rng));
+            Assert.Equal(123, p.NextDailyGiftDay(121));
+
+            var json = new System.Text.Json.JsonSerializerOptions { IncludeFields = true };
+            var saved = System.Text.Json.JsonSerializer.Serialize(p.Data, json);
+            var restored = new ProgressService(System.Text.Json.JsonSerializer.Deserialize<PlayerProgress>(saved, json)!, p.LevelCount);
+            var coins = restored.Coins;
+            Assert.Null(restored.ClaimDaily(122, rng));
+            Assert.Null(restored.ClaimDaily(450, rng));
+            Assert.Equal(coins, restored.Coins);
+            Assert.NotNull(restored.ClaimDaily(123, rng));
+        }
+
+        [Fact]
+        public void Legacy_daily_gift_keeps_the_last_claim_and_allows_new_days_after_clock_recovery()
+        {
+            var legacy = new PlayerProgress { dailyLastDay = 450, dailyClaims = 3, dailyClaimedDays = null! };
+            var p = new ProgressService(legacy, 5);
+            Assert.False(p.CanClaimDaily(450));
+            Assert.NotNull(p.ClaimDaily(121, new Random(12)));
+            Assert.False(p.CanClaimDaily(450));
+            Assert.True(p.CanClaimDaily(122));
+        }
+
+        [Fact]
         public void Daily_missions_are_stable_for_the_day_track_levels_and_pay_once()
         {
             var progress = Fresh();
