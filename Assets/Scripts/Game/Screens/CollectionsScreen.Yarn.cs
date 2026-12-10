@@ -36,10 +36,25 @@ namespace KnittedPicture.Game
             book.gameObject.AddComponent<Tap>().OnClick(() => App.ShowPopup(new FindsPopup(App)));
             y += bookH + 18f;
 
-            const int columns = 2;
+            const int specialSetId = 2;
+            const float shortcutH = 46f;
             const float gap = 10f;
-            const float cellH = 134f;
-            const float cellsY = 64f;
+            var specialY = -1f;
+            var claimY = -1f;
+            var hasClaim = System.Array.Exists(YarnCatalog.Sets, progress.CanClaimSet);
+            var shortcutW = hasClaim ? (width - gap) / 2f : width;
+            Ui.TextButton(content, L.T("Особая пряжа"), 20f, y, shortcutW, shortcutH, MenuStyle.Accent, 14)
+                .OnClick(() => JumpToYarnSet(content, specialY));
+            if (hasClaim)
+            {
+                Ui.TextButton(content, L.T("Награда готова"), 20f + shortcutW + gap, y, shortcutW, shortcutH,
+                    MenuStyle.Accent, 14).OnClick(() => JumpToYarnSet(content, claimY));
+            }
+
+            y += shortcutH + 12f;
+            const int columns = 2;
+            const float cellH = 118f;
+            const float cellsY = 60f;
             var cellW = (width - gap) / columns;
             foreach (var set in YarnCatalog.Sets)
             {
@@ -53,6 +68,8 @@ namespace KnittedPicture.Game
                 var stripY = cellsY + rows * (cellH + gap);
                 var cardH = stripY + 54f;
                 var cardY = y;
+                if (set.Id == specialSetId) { specialY = cardY; }
+                if (claimY < 0f && progress.CanClaimSet(set)) { claimY = cardY; }
                 var ownedCount = owned;
 
                 void BuildSet()
@@ -88,6 +105,16 @@ namespace KnittedPicture.Game
             }
 
             return y;
+        }
+
+        private static void JumpToYarnSet(RectTransform content, float offset)
+        {
+            if (offset < 0f || !content.parent.TryGetComponent<UnityEngine.UI.ScrollRect>(out var scroll)) { return; }
+            var viewport = scroll.viewport != null ? scroll.viewport : (RectTransform)scroll.transform;
+            var distance = content.rect.height - viewport.rect.height;
+            if (distance <= 0f) { return; }
+            scroll.StopMovement();
+            scroll.verticalNormalizedPosition = 1f - Mathf.Clamp01(offset / distance);
         }
 
         /// <summary>На витрине один крупный моток. У пустой коллекции вместо него корзинка.</summary>
@@ -161,7 +188,7 @@ namespace KnittedPicture.Game
                 Ui.IconImage(cell, Icon.Check, Color.white, 16, 16, 12);
             }
 
-            YarnView.Create(cell, yarn, width / 2f, 45, 66, owned, animate: false);
+            YarnView.Create(cell, yarn, width / 2f, 40, 58, owned, animate: false);
             if (owned)
             {
                 Ui.Fit(Ui.Label(cell, L.F("Ур. {0}", progress.YarnLevel(yarn.Id)), 12, MenuStyle.Quiet, width - 64, 5, 54, 22,
@@ -169,10 +196,10 @@ namespace KnittedPicture.Game
             }
 
             Ui.Fit(Ui.Label(cell, owned ? yarn.Name : L.T("Моток не найден"), 14, owned ? MenuStyle.Ink : MenuStyle.Quiet,
-                7, 81, width - 14, 23f), 11);
+                7, 72, width - 14, 23f), 11);
             if (selected)
             {
-                Ui.Fit(Ui.Label(cell, L.T("На спицах"), 12f, MenuStyle.Accent, 7f, 106f, width - 14f, 20f), 10);
+                Ui.Fit(Ui.Label(cell, L.T("На спицах"), 12f, MenuStyle.Accent, 7f, 94f, width - 14f, 18f), 10);
             }
             cell.gameObject.AddComponent<Tap>().OnClick(() => OpenYarn(yarn.Id));
         }
