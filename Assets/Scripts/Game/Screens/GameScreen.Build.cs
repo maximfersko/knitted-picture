@@ -378,7 +378,7 @@ namespace KnittedPicture.Game
             var n = _game.Slots.Count;
             const float gap = SlotGap;
             var slotW = (W - 2 * Pad - 16f - gap * (n - 1)) / n;
-            _slotSpool = Mathf.Min(44f, slotW - 10f);
+            _slotSpool = FitLoomSpool(slotW, 39f);
             _slotFrames = new RectTransform[n];
             _slotOutlines = new Image[n];
             _slotViews = new SlotSpool?[n];
@@ -389,16 +389,7 @@ namespace KnittedPicture.Game
                 var frame = Ui.Box(_loomBg, "Slot", 14, Palette.WorkshopWell);
                 frame.gameObject.name = "Slot" + i;
                 Ui.Place(frame.rectTransform, 8 + i * (slotW + gap), 8, slotW, 58);
-                var nest = FieldCraftArt.Nest;
-                if (nest != null)
-                {
-                    // Декор позади мотка: прежняя рамка остаётся зоной нажатия и родителем подсказок.
-                    frame.color = Color.clear;
-                    var well = Ui.Image(frame.rectTransform, "Nest", nest, Color.white);
-                    well.preserveAspect = true;
-                    well.raycastTarget = false;
-                    Ui.Stretch(well.rectTransform);
-                }
+                if (AddLoomNest(frame.rectTransform)) { frame.color = Color.clear; }
                 var outline = Ui.Image(frame.rectTransform, "Outline", Art.RoundRectOutline(14, 2), Palette.WorkshopSlot);
                 outline.type = Image.Type.Sliced;
                 outline.pixelsPerUnitMultiplier = Art.Density;
@@ -416,6 +407,21 @@ namespace KnittedPicture.Game
                 tap.OnClick(() => OnSlotTap(slot));
             }
         }
+
+        private static bool AddLoomNest(RectTransform parent)
+        {
+            var nest = FieldCraftArt.Nest;
+            if (nest == null) { return false; }
+            var well = Ui.Image(parent, "Nest", nest, Color.white);
+            well.type = Image.Type.Sliced;
+            well.pixelsPerUnitMultiplier = 4.2f;
+            well.raycastTarget = false;
+            Ui.Stretch(well.rectTransform);
+            return true;
+        }
+
+        private static float FitLoomSpool(float width, float maxSize) =>
+            Mathf.Min(maxSize, (width - 12.5f) / 1.12f);
 
         private void BuildField()
         {

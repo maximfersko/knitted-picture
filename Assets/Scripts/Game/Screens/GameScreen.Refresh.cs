@@ -142,7 +142,7 @@ namespace KnittedPicture.Game
                 {
                     var size = SpoolSizeAt(i);
                     var created = SpoolView.Create(_slotFrames[i], size);
-                    Ui.PlaceCenter(created.Root, SpoolX(i), 29f, size, size);
+                    Ui.PlaceCenter(created.Root, SpoolX(i), _slotFrames[i].rect.height * 0.5f + LoomSeatOffset, size, size);
                     created.Bind(spool, _colors[spool.Color], true, false, _game.IsForeign(spool));
                     created.SetFabric(_game.IsForeign(spool));
                     created.HideDouble();
@@ -190,21 +190,25 @@ namespace KnittedPicture.Game
             return IsWide(slot) ? w + SlotGap / 2f : w / 2f;
         }
 
+        private const float LoomSeatOffset = 1.5f;
+
         /// <summary>
         /// Толстый клубок в общей ячейке заметно крупнее обычного (почти во всю высоту лунки): сразу видно,
         /// что он толстый и занимает два места.
         /// </summary>
-        private float SpoolSizeAt(int slot) => IsWide(slot) ? Mathf.Min(_slotSpool * 1.32f, 58f) : _slotSpool;
+        private float SpoolSizeAt(int slot) => IsWide(slot)
+            ? FitLoomSpool(_slotFrames[slot].rect.width * 2f + SlotGap, Mathf.Min(_slotSpool * 1.32f, 43f))
+            : _slotSpool;
 
-        /// <summary>Куда летит клубок на станок: в центр слота, у широкого — между двумя слотами.</summary>
-        private Vector3 SlotTarget(int slot) =>
-            IsWide(slot)
-                ? Vector3.Lerp(Ui.WorldCenter(_slotFrames[slot]), Ui.WorldCenter(_slotFrames[slot + 1]), 0.5f)
-                : Ui.WorldCenter(_slotFrames[slot]);
+        private Vector3 SlotTarget(int slot)
+        {
+            var frame = _slotFrames[slot];
+            return frame.TransformPoint(frame.rect.xMin + SpoolX(slot), frame.rect.center.y - LoomSeatOffset, 0f);
+        }
 
         /// <summary>
         /// Второй слот толстого клубка. Если слоты соседние — они сливаются в одну общую лунку на оба слота
-        /// (без шва посередине), клубок стоит в её центре и крупнее обычного. Лунка «растекается» из своего слота
+        /// (без шва посередине), клубок стоит в её центре и крупнее обычного. Лунка расширяется из своего слота
         /// на соседний, пока клубок летит. Если толстому достались слоты врозь — подкрашенная рамка и нить к клубку.
         /// </summary>
         private RectTransform BuildTail(int slot, Spool spool)
@@ -221,17 +225,22 @@ namespace KnittedPicture.Game
                 var total = hw * 2f + SlotGap;
                 var wide = Ui.Place(Ui.Node(headFrame, "Wide"), 0, 0, total, headFrame.sizeDelta.y);
                 wide.name = "Wide";
-                wide.SetAsFirstSibling();
-                Ui.Stretch(Ui.Box(wide, "Fill", 14, Color.Lerp(Palette.Card, color, 0.18f)).rectTransform);
+                var individualNest = headFrame.Find("Nest");
+                wide.SetSiblingIndex(individualNest == null ? 0 : individualNest.GetSiblingIndex() + 1);
+                var fill = Ui.Box(wide, "Fill", 14, Palette.WorkshopLoom);
+                fill.raycastTarget = false;
+                Ui.Stretch(fill.rectTransform);
+                AddLoomNest(wide);
                 var edge = Ui.Image(wide, "Edge", Art.RoundRectOutline(14, 2), Palette.WithAlpha(color, 0.6f));
+                edge.raycastTarget = false;
                 edge.type = Image.Type.Sliced;
                 edge.pixelsPerUnitMultiplier = Art.Density;
                 Ui.Stretch(edge.rectTransform);
 
-                // Слияние: ячейка растягивается вправо от своего слота на соседний, с лёгким пружинящим доводом.
+                // Слияние: ячейка растягивается вправо от своего слота на соседний, не заходя на следующие слоты.
                 var from = hw / total;
                 wide.localScale = new Vector3(from, 1f, 1f);
-                Tweens.Run(wide, 0.3f, t => wide.localScale = new Vector3(Mathf.LerpUnclamped(from, 1f, Ease.OutBack(t)), 1f, 1f), null,
+                Tweens.Run(wide, 0.3f, t => wide.localScale = new Vector3(Mathf.Lerp(from, 1f, Ease.OutCubic(t)), 1f, 1f), null,
                     () => wide.localScale = Vector3.one);
                 return wide;
             }
