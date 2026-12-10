@@ -269,9 +269,9 @@ namespace KnittedPicture.Game
                 }
                 else if (IsWaitingOnLoom(spool))
                 {
-                    // Бледный клубок на станке: почему он не вяжет.
+                    // Причина ожидания может измениться после очередного хода.
                     var held = Enumerable.Range(0, _game.Width).Any(x => _game.IsHeld(x) && _game.ColorAt(x, _game.FrontY(x)) == spool.Color);
-                    ToastOnce("waiting", held
+                    App.Toast(held
                         ? L.T("Ждёт: сначала довяжи клетки ниже линии натяжения")
                         : L.T("Ждёт своей очереди: его цвета пока нет внизу"));
                 }

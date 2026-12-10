@@ -163,26 +163,11 @@ namespace KnittedPicture.Game
                     {
                         ToastOnce("synergy", L.T("Клубки одного цвета рядом вяжут быстрее"));
                     }
-                    view.View.SetWaiting(IsWaitingOnLoom(spool));
+                    var ordinary = spool.Warmup == 0 && !spool.Rainbow && !_game.IsForeign(spool) && !_game.IsSurplus(spool);
+                    view.View.SetLoomActivity(ordinary ? IsWaitingOnLoom(spool) : null);
                 }
 
                 _slotOutlines[i].enabled = spool == null;
-            }
-
-            // Плашка толстого клубка бледнеет вместе с ним: ждёт весь «широкий клубок».
-            for (var i = 0; i < _tailViews.Length; i++)
-            {
-                var plate = _tailViews[i];
-                var owner = i < _game.Slots.Count ? _game.Slots[i] : null;
-                // Общая ячейка на два слота не бледнеет: она — сама лунка, а ждёт клубок (он бледнеет сам).
-                if (plate == null || owner == null || plate.name == "Wide")
-                {
-                    continue;
-                }
-
-                var group = Ui.Group(plate);
-                group.blocksRaycasts = false;
-                group.alpha = IsWaitingOnLoom(owner) ? SpoolView.WaitingAlpha : 1f;
             }
 
             var free = _game.FreeSlots;
@@ -253,6 +238,7 @@ namespace KnittedPicture.Game
 
             var frame = _slotFrames[slot];
             var root = Ui.Stretch(Ui.Node(frame, "Tail"));
+            Ui.Group(root).blocksRaycasts = false;
             Ui.Stretch(Ui.Box(root, "Fill", 14, Palette.WithAlpha(color, 0.25f)).rectTransform);
             var outline = Ui.Image(root, "Edge", Art.RoundRectOutline(14, 2), Palette.WithAlpha(color, 0.7f));
             outline.type = Image.Type.Sliced;

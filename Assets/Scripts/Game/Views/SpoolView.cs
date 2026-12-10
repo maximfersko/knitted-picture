@@ -41,7 +41,9 @@ namespace KnittedPicture.Game
         private readonly RectTransform _surplus;
         private readonly RectTransform _foreign;
         private readonly RectTransform _synergy;
-        private RectTransform? _waiting;
+        private Image? _activityBadge;
+        private Image? _activityIcon;
+        private bool? _activityWaiting;
         private readonly CanvasGroup _group;
         public int ShownIce { get; private set; }
 
@@ -210,7 +212,7 @@ namespace KnittedPicture.Game
             _linkRing.color = Palette.WithAlpha(Palette.LinkPair(spool.Link), 0.48f);
 
             _group.alpha = front ? surplus ? 0.75f : 1f : 0.5f;
-            if (_waiting != null) { _waiting.gameObject.SetActive(false); }
+            SetLoomActivity(null);
         }
 
         /// <summary>Оба партнёра и два свободных места определяют яркость кольца связки.</summary>
@@ -294,24 +296,36 @@ namespace KnittedPicture.Game
             _double.gameObject.SetActive(false);
         }
 
-        /// <summary>Клубок на станке ждёт: его цвета сейчас нет на фронте (или фронт держит натяжение). Бледнее, чтобы было видно, что он не вяжет.</summary>
-        internal const float WaitingAlpha = 0.72f;
-
-        public void SetWaiting(bool waiting)
+        /// <summary>Статичная метка в стороне от счётчика; null — клубок вне обычной работы станка.</summary>
+        internal void SetLoomActivity(bool? waiting)
         {
-            _group.alpha = waiting ? WaitingAlpha : 1f;
-            if (waiting && _waiting == null)
+            if (_activityWaiting == waiting)
             {
-                var size = Mathf.Clamp(Size * 0.34f, 14f, 20f);
-                var badge = Ui.Image(Root, "Waiting", Art.Circle, Palette.Surface);
-                _waiting = Ui.PlaceCenter(badge.rectTransform, size / 2f, Size - size / 2f, size, size);
-                Ui.IconImage(_waiting, Icon.Clock, Palette.Ink, size / 2f, size / 2f, size * 0.7f);
+                return;
             }
 
-            if (_waiting != null && _waiting.gameObject.activeSelf != waiting)
+            _activityWaiting = waiting;
+            if (waiting == null)
             {
-                _waiting.gameObject.SetActive(waiting);
+                if (_activityBadge != null) { _activityBadge.gameObject.SetActive(false); }
+                return;
             }
+
+            var size = Mathf.Clamp(Size * 0.32f, 13f, 18f);
+            if (_activityBadge == null)
+            {
+                var badge = Ui.Image(Root, "LoomActivity", Art.Circle, Palette.Surface);
+                Ui.PlaceCenter(badge.rectTransform, Size * 0.085f + 2f, Size * 0.78f, size, size);
+                _activityIcon = Ui.IconImage(badge.rectTransform, Icon.Pause, Palette.Ink,
+                    size / 2f, size / 2f, size * 0.76f);
+                _activityBadge = badge;
+            }
+
+            var paused = waiting.Value;
+            _activityBadge.gameObject.SetActive(true);
+            _activityBadge.color = paused ? MenuStyle.Surface : MenuStyle.Accent;
+            _activityIcon!.sprite = Art.Icon(paused ? Icon.Pause : Icon.Stitch);
+            _activityIcon.color = paused ? MenuStyle.Ink : Color.white;
         }
 
         public void SetLoops(int loops)

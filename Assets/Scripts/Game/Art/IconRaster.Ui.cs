@@ -41,6 +41,7 @@ namespace KnittedPicture.Game
         Yarn,
         Missions,
         Pattern,
+        Stitch,
     }
 
     /// <summary>Собственные знаки мастерской. Сетка 24 точки, штрих 2 точки, координата y направлена вверх.</summary>
@@ -288,6 +289,11 @@ namespace KnittedPicture.Game
                     Line(8.6f, 12f, 10.9f, 9.8f);
                     Line(10.9f, 9.8f, 15.2f, 14f);
                     Line(9f, 6.5f, 15f, 6.5f);
+                    break;
+                case Icon.Stitch:
+                    Line(5f, 19f, 12f, 6f);
+                    Line(12f, 6f, 19f, 19f);
+                    Line(8f, 6f, 16f, 6f);
                     break;
                 case Icon.Pattern:
                     Ring(12f, 10.6f, 7.2f, 7.2f);
