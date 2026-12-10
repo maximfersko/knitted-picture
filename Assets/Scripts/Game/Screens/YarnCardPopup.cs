@@ -12,7 +12,7 @@ namespace KnittedPicture.Game
     /// </summary>
     public sealed class YarnCardPopup : Popup
     {
-        public YarnCardPopup(App app, int yarnId, System.Action changed, bool menu = false)
+        public YarnCardPopup(App app, int yarnId, System.Action changed, bool menu = false, bool previewSwatch = false)
             : base(app, menu: menu)
         {
             var progress = app.Progress;
@@ -71,6 +71,12 @@ namespace KnittedPicture.Game
             if (owned)
             {
                 AddText(yarn.Description, 14, 1);
+                if (previewSwatch)
+                {
+                    var activeId = progress.ActiveYarn;
+                    var compare = activeId >= 0 && !active && progress.HasYarn(activeId) ? YarnCatalog.All[activeId] : null;
+                    BuildSwatch(yarn, compare);
+                }
             }
 
             // Раздел «Бонус»: что делает моток — одним понятным предложением — и работает ли он сейчас.
@@ -170,6 +176,85 @@ namespace KnittedPicture.Game
             }
 
             Finish(18);
+        }
+
+        private void BuildSwatch(YarnInfo yarn, YarnInfo? compare)
+        {
+            const float cell = 17f;
+            const int columns = 8;
+            const float sampleHeight = 36f;
+            var panel = Ui.Card(Card, "YarnSwatch", 24f, Cursor, Inner, compare == null ? 67f : 112f, 12f,
+                MenuStyle.Surface, MenuStyle.Line, 1f);
+            var heading = Ui.Fit(Ui.Label(panel, "", 12f, MenuStyle.Ink, 8f, 3f, Inner - 16f, 23f), 10);
+            var cloth = Ui.Place(Ui.Node(panel, "SwatchRows"), (Inner - columns * cell) / 2f, 26f, columns * cell, sampleHeight);
+            var fade = cloth.gameObject.AddComponent<CanvasGroup>();
+            var stitches = new UnityEngine.UI.Image[2 * columns];
+            for (var i = 0; i < stitches.Length; i++)
+            {
+                var loop = Ui.Image(cloth, "SwatchStitch", null, Color.white);
+                Ui.Place(loop.rectTransform, i % columns * cell, (i / columns) * cell, cell + 0.5f, cell + 0.5f);
+                stitches[i] = loop;
+            }
+
+            var comparing = false;
+            Tap? swap = null;
+            if (compare != null)
+            {
+                swap = Ui.TextButton(panel, "", 6f, 65f, Inner - 12f, 44f, MenuStyle.Accent, 12f);
+                swap.gameObject.name = "CompareSwatch";
+                Ui.Fit(swap.GetComponentInChildren<UnityEngine.UI.Text>(), 10);
+            }
+
+            void Apply(YarnInfo item, bool animate)
+            {
+                heading.text = L.F("Образец · {0}", item.Name);
+                var primary = Palette.Hex(item.Hex);
+                var accent = Palette.Hex(item.Hex2);
+                for (var i = 0; i < stitches.Length; i++)
+                {
+                    var x = i % columns;
+                    var alternate = (x + i / columns * 2) % 3 == 0;
+                    var color = item.Look switch
+                    {
+                        YarnLook.Melange => alternate ? accent : primary,
+                        YarnLook.Sparkle => alternate ? Color.Lerp(primary, accent, 0.7f) : primary,
+                        YarnLook.Rainbow => Color.Lerp(primary, accent, x / (columns - 1f)),
+                        _ => primary
+                    };
+                    stitches[i].sprite = FieldCraftArt.Stitch ?? Art2.Textile(0, coarse: true, gloss: false);
+                    stitches[i].color = color;
+                }
+
+                if (swap != null && compare != null)
+                {
+                    swap.GetComponentInChildren<UnityEngine.UI.Text>().text =
+                        L.F("Сравнить с «{0}»", comparing ? yarn.Name : compare.Name);
+                }
+
+                Tweens.Kill(fade);
+                fade.alpha = 1f;
+                if (animate && !Tweens.Calm)
+                {
+                    Tweens.Fade(fade, 0.7f, 1f, 0.18f);
+                }
+            }
+
+            Apply(yarn, false);
+            if (swap != null && compare != null)
+            {
+                swap.OnClick(() =>
+                {
+                    if (!IsOpen)
+                    {
+                        return;
+                    }
+
+                    comparing = !comparing;
+                    Apply(comparing ? compare : yarn, true);
+                });
+            }
+
+            Space(compare == null ? 77f : 122f);
         }
 
         private RectTransform? _box;

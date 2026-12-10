@@ -207,6 +207,6 @@ namespace KnittedPicture.Game
         }
 
         private void OpenYarn(int id) =>
-            App.ShowPopup(new YarnCardPopup(App, id, () => App.ShowCollections(CollectionsTab.Yarn), menu: true));
+            App.ShowPopup(new YarnCardPopup(App, id, () => App.ShowCollections(CollectionsTab.Yarn), menu: true, previewSwatch: true));
     }
 }

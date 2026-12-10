@@ -360,6 +360,8 @@ namespace KnittedPicture
             ["Уровни"] = "Levels",
             ["Все уровни"] = "All levels",
             ["Тетрадь мастера"] = "Knitter’s notebook",
+            ["Образец · {0}"] = "Swatch · {0}",
+            ["Сравнить с «{0}»"] = "Compare with “{0}”",
             ["Свободное место"] = "Room on the loom",
             ["Три работы про места на станке. Выбирай в любом порядке."] = "Three projects about loom space. Play them in any order.",
             ["Убери лишний моток"] = "Clear the extra ball",
