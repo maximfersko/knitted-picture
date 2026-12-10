@@ -94,7 +94,7 @@ namespace KnittedPicture.Game
                             Ui.Fit(Ui.Label(card, L.T("Текущая работа"), 11, MenuStyle.Accent, x, top + tile, tile, 17f), 10);
                         }
 
-                        if (id == justAdded)
+                        if (id == justAdded && state == TileState.Done)
                         {
                             NewInAlbum(card, x, top, tile);
                         }
@@ -123,9 +123,31 @@ namespace KnittedPicture.Game
         /// <summary>Метка новой картинки остаётся на первом открытии альбома после победы.</summary>
         private static void NewInAlbum(RectTransform card, float x, float y, float size)
         {
-            var label = Ui.Box(card, "NewLabel", 8, MenuStyle.Accent).rectTransform;
-            Ui.Place(label, x + size / 2f - 26f, y - 7f, 52f, 19f);
-            Ui.Fit(Ui.Label(label, L.T("Новая"), 11, Color.white, 0, 0, 52, 19), 10);
+            const float width = 56f;
+            const float height = 21f;
+            var tag = Ui.PlaceCenter(Ui.Node(card, "NewWorkTag"), x + size / 2f, y + 3f, width, height);
+            var shadow = Ui.Box(tag, "TagShadow", 6f, Palette.WithAlpha(Palette.Ink, 0.22f));
+            Ui.Place(shadow.rectTransform, 0f, 1.5f, width, height);
+            var cloth = Ui.Box(tag, "TagCloth", 6f, Palette.Hex("#EDE0C4"));
+            Ui.Stretch(cloth.rectTransform);
+            Ui.Outline(tag, 6f, Palette.Hex("#C9AE7F"), 0.8f);
+            Ui.PlaceCenter(Ui.Image(tag, "Pin", Art.Circle, Palette.Hex("#B19058")).rectTransform, 9f, height / 2f, 4f, 4f);
+            Ui.Fit(Ui.Label(tag, L.T("Новое"), 11, MenuStyle.Ink, 14f, 0f, width - 17f, height, true), 10);
+
+            if (Tweens.Calm) { return; }
+
+            var final = tag.anchoredPosition;
+            const int tagMotion = 61;
+            Tweens.Run(tag, 0.26f, t =>
+            {
+                var remaining = 1f - Ease.OutCubic(t);
+                tag.anchoredPosition = final + Vector2.up * (6f * remaining);
+                tag.localRotation = Quaternion.Euler(0f, 0f, -7f * remaining);
+            }, null, () =>
+            {
+                tag.anchoredPosition = final;
+                tag.localRotation = Quaternion.identity;
+            }, channel: tagMotion);
         }
 
         /// <summary>Заголовок коллекции и счёт отделены от полотен тонкой линией.</summary>
