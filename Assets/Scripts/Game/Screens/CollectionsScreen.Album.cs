@@ -23,6 +23,7 @@ namespace KnittedPicture.Game
             var gridX = (cardW - columns * tile - (columns - 1) * gap) / 2f;
             var rowHeight = tile + captionH + 12f;
             var justAdded = App.JustAdded;
+            var firstPicture = progress.FirstCompletedLevel;
 
             void BuildActions()
             {
@@ -88,15 +89,31 @@ namespace KnittedPicture.Game
                         var name = state == TileState.Locked ? L.F("Ур. {0}", id)
                             : state == TileState.Current && level.mystery ? L.T("Загадка") : level.Title;
                         var nameColor = state == TileState.Current ? MenuStyle.Accent : MenuStyle.Ink;
-                        Ui.Fit(Ui.Label(card, name, 13, nameColor, x, nameY, tile, 28f, state == TileState.Current, TextAnchor.UpperCenter), 11);
+                        var caption = Ui.Fit(Ui.Label(card, name, 13, nameColor, x, nameY, tile, 28f,
+                            state == TileState.Current, TextAnchor.UpperCenter), id == firstPicture ? 10 : 11);
                         if (state == TileState.Current && id == progress.CurrentLevel)
                         {
                             Ui.Fit(Ui.Label(card, L.T("Текущая работа"), 11, MenuStyle.Accent, x, top + tile, tile, 17f), 10);
                         }
 
-                        if (id == justAdded && state == TileState.Done)
+                        if (state == TileState.Done && id == firstPicture)
                         {
-                            NewInAlbum(card, x, top, tile);
+                            var achievement = Achievements.FirstPicture;
+                            var tag = AlbumTag(card, x, top, tile, achievement.Title, "FirstPictureTag", animate: id == justAdded,
+                                width: Mathf.Min(tile - 6f, 90f));
+                            Ui.PlaceCenter(Ui.Image(tag, "Hit", null, Color.clear, true).rectTransform,
+                                tag.sizeDelta.x / 2f, tag.sizeDelta.y / 2f, tag.sizeDelta.x, 44f);
+                            var expanded = false;
+                            tag.gameObject.AddComponent<Tap>().OnClick(() =>
+                            {
+                                expanded = !expanded;
+                                caption.text = expanded ? achievement.Description : name;
+                                caption.color = expanded ? MenuStyle.Accent : nameColor;
+                            });
+                        }
+                        else if (id == justAdded && state == TileState.Done)
+                        {
+                            AlbumTag(card, x, top, tile, L.T("Новое"), "NewWorkTag", animate: true);
                         }
                     }
 
@@ -120,21 +137,21 @@ namespace KnittedPicture.Game
             return y;
         }
 
-        /// <summary>Метка новой картинки остаётся на первом открытии альбома после победы.</summary>
-        private static void NewInAlbum(RectTransform card, float x, float y, float size)
+        /// <summary>Бирка привязана к одной работе; движение только при первом показе после победы.</summary>
+        private static RectTransform AlbumTag(RectTransform card, float x, float y, float size, string title,
+            string nodeName, bool animate, float width = 56f)
         {
-            const float width = 56f;
             const float height = 21f;
-            var tag = Ui.PlaceCenter(Ui.Node(card, "NewWorkTag"), x + size / 2f, y + 3f, width, height);
+            var tag = Ui.PlaceCenter(Ui.Node(card, nodeName), x + size / 2f, y + 3f, width, height);
             var shadow = Ui.Box(tag, "TagShadow", 6f, Palette.WithAlpha(Palette.Ink, 0.22f));
             Ui.Place(shadow.rectTransform, 0f, 1.5f, width, height);
             var cloth = Ui.Box(tag, "TagCloth", 6f, Palette.Hex("#EDE0C4"));
             Ui.Stretch(cloth.rectTransform);
             Ui.Outline(tag, 6f, Palette.Hex("#C9AE7F"), 0.8f);
             Ui.PlaceCenter(Ui.Image(tag, "Pin", Art.Circle, Palette.Hex("#B19058")).rectTransform, 9f, height / 2f, 4f, 4f);
-            Ui.Fit(Ui.Label(tag, L.T("Новое"), 11, MenuStyle.Ink, 14f, 0f, width - 17f, height, true), 10);
+            Ui.Fit(Ui.Label(tag, title, 11, MenuStyle.Ink, 14f, 0f, width - 17f, height, true), 10);
 
-            if (Tweens.Calm) { return; }
+            if (!animate || Tweens.Calm) { return tag; }
 
             var final = tag.anchoredPosition;
             const int tagMotion = 61;
@@ -148,6 +165,7 @@ namespace KnittedPicture.Game
                 tag.anchoredPosition = final;
                 tag.localRotation = Quaternion.identity;
             }, channel: tagMotion);
+            return tag;
         }
 
         /// <summary>Заголовок коллекции и счёт отделены от полотен тонкой линией.</summary>

@@ -77,6 +77,8 @@ namespace KnittedPicture.Game
             var claimed = progress.IsAchievementClaimed(achievement);
             var ready = progress.CanClaimAchievement(achievement);
             var w = W - 40f;
+            var replayLevel = achievement.Id == Achievements.FirstPicture.Id ? progress.FirstCompletedLevel : 0;
+            var hasReplay = (ready || claimed) && replayLevel > 0 && App.Levels.Has(replayLevel);
             var row = Ui.Place(Ui.Node(content, "Achievement"), 20, y, w, h);
             MenuStyle.Rule(row, 0, 0, w);
             var icon = Ui.Image(row, "Trophy", Art2.Medal(Art2.BadgeOf(achievement), ready || claimed),
@@ -93,6 +95,13 @@ namespace KnittedPicture.Game
                 true, TextAnchor.MiddleLeft), 12);
             Ui.Fit(Ui.Label(row, achievement.Description, 13, MenuStyle.Quiet, textX, 33, textW, 30,
                 false, TextAnchor.UpperLeft), 11);
+            if (hasReplay)
+            {
+                var replayWidth = Mathf.Min(108f, w - textX - 120f);
+                var play = Ui.TextButton(row, L.T("Смотреть"), textX, 64f, replayWidth, 44f, MenuStyle.Accent, 13f);
+                play.OnClick(() => App.ShowPopup(new KnitReplayPopup(App, App.Levels.Get(replayLevel), menu: true)));
+            }
+
             if (ready)
             {
                 const float claimW = 112f;
@@ -103,8 +112,9 @@ namespace KnittedPicture.Game
             }
             else if (claimed)
             {
-                Ui.IconImage(row, Icon.Check, MenuStyle.Accent, textX + 8f, 81, 16);
-                Ui.Fit(Ui.Label(row, L.T("Получено"), 13, MenuStyle.Accent, textX + 23, 68, textW - 23, 26,
+                var claimX = hasReplay ? w - 112f : textX;
+                Ui.IconImage(row, Icon.Check, MenuStyle.Accent, claimX + 8f, 81, 16);
+                Ui.Fit(Ui.Label(row, L.T("Получено"), 13, MenuStyle.Accent, claimX + 23, 68, w - claimX - 23, 26,
                     true, TextAnchor.MiddleLeft), 11);
             }
             else

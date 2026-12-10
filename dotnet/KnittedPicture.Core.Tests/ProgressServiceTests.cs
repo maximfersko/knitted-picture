@@ -312,5 +312,22 @@ namespace KnittedPicture.Core.Tests
 
             Assert.Equal("Сад", Collections.Of(7).Name);
         }
+        [Fact]
+        public void First_stitch_stays_bound_to_the_first_completed_level()
+        {
+            var profile = new PlayerProgress();
+            var progress = new ProgressService(profile, 60);
+            Assert.Equal(0, progress.FirstCompletedLevel);
+            Assert.False(progress.CanClaimAchievement(Achievements.FirstPicture));
+
+            progress.CompleteLevel(7, false, 2, 0, 0);
+            progress.CompleteLevel(1, false, 3, 0, 0);
+            progress.CompleteLevel(7, false, 3, 0, 0);
+
+            Assert.Equal(7, progress.FirstCompletedLevel);
+            Assert.Equal(7, new ProgressService(profile, 60).FirstCompletedLevel);
+            Assert.True(progress.CanClaimAchievement(Achievements.FirstPicture));
+        }
+
     }
 }

@@ -53,9 +53,12 @@ namespace KnittedPicture.Core
             _ => Rarity.Common,
         };
 
+        public static readonly AchievementInfo FirstPicture = new AchievementInfo(
+            0, "Первая петля", "Довяжи первую картинку", 1, p => p.Data.completed.Count, Reward.CoinsOnly(10));
+
         public static readonly AchievementInfo[] All =
         {
-            new AchievementInfo(0, "Первая петля", "Довяжи первую картинку", 1, p => p.Data.completed.Count, Reward.CoinsOnly(10)),
+            FirstPicture,
             new AchievementInfo(1, "Пять картинок", "Довяжи 5 картинок", 5, p => p.Data.completed.Count, Reward.CoinsOnly(25)),
             new AchievementInfo(5, "Безупречно", "Пройди 5 уровней на 3 звезды", 5, p => p.ThreeStarLevels, new Reward(25, BoosterType.Slot, 1)),
             new AchievementInfo(8, "Шесть мотков", "Собери 6 разных мотков", 6, p => p.YarnKinds, Reward.CoinsOnly(50)),

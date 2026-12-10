@@ -109,6 +109,9 @@ namespace KnittedPicture.Core
 
         public bool IsCompleted(int levelId) => _data.completed.Contains(levelId);
 
+        /// <summary>Первая фактически завершённая работа; список сохраняет порядок прохождения.</summary>
+        public int FirstCompletedLevel => _data.completed.Count > 0 ? _data.completed[0] : 0;
+
         public bool IsAvailable(int levelId) => levelId >= 1 && levelId <= LevelCount && levelId <= _data.nextLevel;
 
         public bool IsUnlocked(BoosterType type, int levelId) => levelId >= Economy.UnlockLevel(type);
