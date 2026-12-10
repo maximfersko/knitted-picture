@@ -48,7 +48,7 @@ namespace KnittedPicture.Game
     /// <summary>Что нового открылось этой победой: достижение ждёт в коллекциях, сундук готов.</summary>
     public sealed class WinNews
     {
-        public WinNews(bool achievement, bool chest, bool mission = false, bool allMissions = false, bool record = false, bool replay = false)
+        public WinNews(bool achievement, bool chest, bool mission = false, bool allMissions = false, bool record = false, bool replay = false, string? collectionFrame = null)
         {
             Record = record;
             Replay = replay;
@@ -56,6 +56,7 @@ namespace KnittedPicture.Game
             Chest = chest;
             Mission = mission;
             AllMissions = allMissions;
+            CollectionFrame = collectionFrame;
         }
 
         public bool Achievement { get; }
@@ -72,6 +73,8 @@ namespace KnittedPicture.Game
         public bool AllMissions { get; }
 
         public bool Chest { get; }
+
+        public string? CollectionFrame { get; }
     }
 
     /// <summary>
@@ -120,7 +123,8 @@ namespace KnittedPicture.Game
             }
 
             var hasStatus = reward.Yarn >= 0 || app.Progress.CanOpenChest;
-            var layout = WinLayoutRaster.Result(W, H, hasStatus);
+            var notice = RewardNotice(app, news);
+            var layout = WinLayoutRaster.Result(W, H, hasStatus, notice != null);
             var hoop = layout.Hoop;
             var hoopY = layout.HoopTop;
             Ui.Fit(Ui.Label(Root, level.Title, 28f, MenuStyle.Ink, 20f, layout.Title, W - 40f,
@@ -174,26 +178,49 @@ namespace KnittedPicture.Game
                 Ui.Fit(Ui.Label(Root, hint, 14f, MenuStyle.Quiet, 20f, layout.Hint + (record ? 18f : 0f), W - 40f,
                     layout.HintH - (record ? 18f : 0f)), 12);
             }
-            CoinsCard(parts, reward, layout.Reward, layout.RewardH, record ? L.T("Новый рекорд!") + "\n" + hint : hint);
+            var details = record ? L.T("Новый рекорд!") + "\n" + hint : hint;
+            if (layout.Notice < 0f && notice != null)
+            {
+                details += "\n" + notice;
+            }
+
+            CoinsCard(parts, reward, layout.Reward, layout.RewardH, details);
+            if (layout.Notice >= 0f && notice != null)
+            {
+                var banner = Ui.Place(Ui.Node(Root, "RewardNotice"), 20f, layout.Notice, W - 40f, WinLayoutRaster.NoticeHeight);
+                Ui.Fit(Ui.Label(banner, notice, 13f, MenuStyle.Accent, 8f, 0f, W - 56f, WinLayoutRaster.NoticeHeight), 10);
+            }
+
             if (layout.Status >= 0f) { BuildStatus(reward, layout.Status); }
             BuildNext(app, level, layout.Next);
+        }
+
+        /// <summary>Новость относится к этой победе и не должна перекрывать другой экран.</summary>
+        private static string? RewardNotice(App app, WinNews news)
+        {
+            if (news.CollectionFrame != null)
+            {
+                return L.F("Новая рамка «{0}»: все звёзды коллекции!", news.CollectionFrame);
+            }
 
             if (news.AllMissions)
             {
-                Tweens.Delay(Root, 2.2f, () => app.Toast(L.T("Все задания дня выполнены! Награда ждёт на главной")));
+                return L.T("Все задания дня выполнены! Награда ждёт на главной");
             }
-            else if (news.Chest)
+
+            if (news.Chest)
             {
-                Tweens.Delay(Root, 2.2f, () => app.Toast(L.F("{0} готов! Открой его на главной", ChestScreen.Title(app.Progress.NextChestRarity))));
+                return L.F("{0} готов! Открой его на главной", ChestScreen.Title(app.Progress.NextChestRarity));
             }
-            else if (news.Achievement)
+
+            if (news.Achievement)
             {
-                Tweens.Delay(Root, 2.2f, () => app.Toast(L.T("Новое достижение! Награда ждёт в альбоме")));
+                return L.T("Новое достижение! Награда ждёт в альбоме");
             }
-            else if (news.Mission)
-            {
-                Tweens.Delay(Root, 2.2f, () => app.Toast(L.F("Задание дня выполнено: {0} из {1}", app.Progress.MissionsDone(app.Today), DailyMissions.Count)));
-            }
+
+            return news.Mission
+                ? L.F("Задание дня выполнено: {0} из {1}", app.Progress.MissionsDone(app.Today), DailyMissions.Count)
+                : null;
         }
 
         /// <summary>У экрана своя постановка входа: волна блоков ей бы мешала.</summary>

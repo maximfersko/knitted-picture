@@ -10,14 +10,17 @@ namespace KnittedPicture.Game
         public const float ResultHintHeight = 40f;
         public const float TitleHeight = 34f;
         public const float StatusHeight = 44f;
+        public const float NoticeHeight = 34f;
 
         /// <summary>Кнопки закреплены снизу, работа и итог собираются в одну группу над ними.</summary>
         public static (float Title, float HoopTop, float Hoop, float Stars, float Hint, float Reward, float Status, float Next,
-            float TitleH, float HintH, float RewardH) Result(
-            float width, float height, bool status)
+            float TitleH, float HintH, float RewardH, float Notice) Result(
+            float width, float height, bool status, bool notice = false)
         {
             var next = height - 132f;
-            var extra = status && height >= 700f ? StatusHeight : 0f;
+            var statusHeight = status && height >= 700f ? StatusHeight : 0f;
+            var noticeHeight = notice && height >= 500f ? NoticeHeight : 0f;
+            var extra = statusHeight + noticeHeight;
             var shortScreen = height < 568f;
             var titleHeight = shortScreen ? 24f : TitleHeight;
             var hintHeight = shortScreen ? 0f : ResultHintHeight;
@@ -33,8 +36,10 @@ namespace KnittedPicture.Game
             var stars = hoopTop + hoop * 1.06f + gap;
             var hint = stars + StarsHeight;
             var reward = hint + hintHeight;
-            var statusY = extra > 0f ? reward + rewardHeight : -1f;
-            return (title, hoopTop, hoop, stars, hint, reward, statusY, next, titleHeight, hintHeight, rewardHeight);
+            var afterReward = reward + rewardHeight;
+            var noticeY = noticeHeight > 0f ? afterReward : -1f;
+            var statusY = statusHeight > 0f ? afterReward + noticeHeight : -1f;
+            return (title, hoopTop, hoop, stars, hint, reward, statusY, next, titleHeight, hintHeight, rewardHeight, noticeY);
         }
 
         public static float HintHeight(float height, float cardHeight, bool compact, float bottomSpace = 72f)

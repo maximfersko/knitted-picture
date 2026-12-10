@@ -26,6 +26,40 @@ namespace KnittedPicture.Core.Tests
 
         [Theory]
         [InlineData(320, 436)]
+        [InlineData(320, 500)]
+        [InlineData(320, 568)]
+        [InlineData(390, 844)]
+        [InlineData(540, 1000)]
+        public void Victory_notice_never_overlaps_status_or_next(float width, float height)
+        {
+            foreach (var status in new[] { false, true })
+            {
+                var layout = WinLayoutRaster.Result(width, height, status, notice: true);
+                var afterReward = layout.Reward + layout.RewardH;
+                if (height < 500f)
+                {
+                    Assert.True(layout.Notice < 0f);
+                }
+                else
+                {
+                    Assert.Equal(afterReward, layout.Notice, 3);
+                    afterReward += WinLayoutRaster.NoticeHeight;
+                }
+
+                if (layout.Status >= 0f)
+                {
+                    Assert.Equal(afterReward, layout.Status, 3);
+                    afterReward += WinLayoutRaster.StatusHeight;
+                }
+
+                Assert.True(afterReward <= layout.Next - 12f + 0.001f);
+                Assert.True(layout.Hoop >= 100f);
+                Assert.True(layout.Title + layout.TitleH <= layout.HoopTop);
+            }
+        }
+
+        [Theory]
+        [InlineData(320, 436)]
         [InlineData(320, 560)]
         [InlineData(390, 640)]
         [InlineData(540, 830)]

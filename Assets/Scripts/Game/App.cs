@@ -826,16 +826,15 @@ namespace KnittedPicture.Game
                 case 10: Funnel(FunnelStep.Level10Win); break;
             }
 
+            var unlockedCollection = Progress.CollectionFramesOwned > framesBefore;
+            var collection = unlockedCollection ? System.Array.IndexOf(Collections.All, Collections.Of(level.id)) : -1;
+            var frameName = unlockedCollection ? AlbumFrames.ForCollection(collection).Name : null;
             var news = new WinNews(Progress.PendingClaims > pendingBefore, Progress.CanOpenChest && !chestBefore, missionsDone > 0,
-                Progress.CanClaimMissions(Today), wasDone && stars > oldStars, wasDone);
+                Progress.CanClaimMissions(Today), wasDone && stars > oldStars, wasDone, frameName);
             Show(() => new WinScreen(this, level, reward, stats, news));
 
-            // Все звёзды коллекции — её рамка открыта.
-            if (Progress.CollectionFramesOwned > framesBefore)
+            if (unlockedCollection)
             {
-                var collection = System.Array.IndexOf(Collections.All, Collections.Of(level.id));
-                var frame = AlbumFrames.ForCollection(collection);
-                Toast(L.F("Новая рамка «{0}»: все звёзды коллекции!", frame.Name));
                 Analytics.Event("collection_frame", ("collection", collection));
             }
         }
