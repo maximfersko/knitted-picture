@@ -438,14 +438,15 @@ namespace KnittedPicture.Game
             if (_queuePocketLip != null && _colW > 4f)
             {
                 var fronts = Ui.Stretch(Ui.Node(card, "PocketFronts"));
-                var height = _spoolSize * 0.31f + 2f;
                 for (var column = 0; column < _game.ColumnCount; column++)
                 {
                     for (var depth = 0; depth < VisibleRows; depth++)
                     {
                         var (x, y) = FieldPosition(column, depth);
+                        var lipTop = depth == 0 ? 0.46f : 0.30f;
+                        var height = _spoolSize * (0.61f - lipTop) + 2f;
                         PlaceFieldDecor(fronts, "PocketLip", _queuePocketLip, x,
-                            y + _spoolSize * 0.30f + height / 2f, _colW - 8f, height);
+                            y + _spoolSize * lipTop + height / 2f, _colW - 8f, height);
                     }
                 }
             }

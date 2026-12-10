@@ -113,13 +113,17 @@ namespace KnittedPicture.Game
             }
 
             AddMenuPrimary(L.T("Продолжить")).OnClick(Close);
+            Space(4f);
             // Звук и музыка переключаются на месте: меняются подпись и значок, окно остаётся.
             var sound = AddSecondary(SoundLabel(app.Progress.SoundOn), app.Progress.SoundOn ? KnittedPicture.Game.Icon.SoundOn : KnittedPicture.Game.Icon.SoundOff);
             BindToggle(sound, () => app.Progress.SoundOn, app.SetSound, SoundLabel,
                 on => on ? KnittedPicture.Game.Icon.SoundOn : KnittedPicture.Game.Icon.SoundOff, false);
             var music = AddSecondary(MusicLabel(app.Progress.Data.musicOn), KnittedPicture.Game.Icon.Music, 50f);
             BindToggle(music, () => app.Progress.Data.musicOn, app.SetMusic, MusicLabel, _ => KnittedPicture.Game.Icon.Music, true);
+            AddPauseRule();
             var (again, toHome) = AddPair(L.T("Заново"), KnittedPicture.Game.Icon.Restart, L.T("Домой"), KnittedPicture.Game.Icon.Home);
+            OutlineAction(again);
+            OutlineAction(toHome);
             again.OnClick(() =>
             {
                 Close();
@@ -128,7 +132,9 @@ namespace KnittedPicture.Game
             toHome.OnClick(home);
 
             // «Меньше движения» и подсказки нужнее всего прямо в уровне: без выхода на главную.
-            AddLink(L.T("Удобство")).OnClick(() =>
+            var comfort = AddSecondary(L.T("Удобство"), height: 48f);
+            OutlineAction(comfort);
+            comfort.OnClick(() =>
             {
                 Close();
                 app.ShowPopup(new ComfortPopup(app, () => app.ShowPopup(new PausePopup(app, restart, home, warning)), menu: true));
@@ -144,6 +150,17 @@ namespace KnittedPicture.Game
             }
 #endif
             Finish(12);
+        }
+
+        private void AddPauseRule()
+        {
+            MenuStyle.Rule(Card, 24f, Cursor, Inner);
+            Space(12f);
+        }
+
+        private static void OutlineAction(Tap button)
+        {
+            Ui.Outline((RectTransform)button.transform, 8f, Palette.Hex("#AA9F89"), 1f);
         }
 
         private static string MusicLabel(bool on) => on ? L.T("Музыка: включена") : L.T("Музыка: выключена");
@@ -162,6 +179,16 @@ namespace KnittedPicture.Game
                 }
             }
 
+            OutlineAction(button);
+            var row = (RectTransform)button.transform;
+            label.alignment = TextAnchor.MiddleLeft;
+            Ui.Place(label.rectTransform, 44f, 0f, row.sizeDelta.x - 56f, row.sizeDelta.y);
+            Ui.Fit(label, 13);
+            if (image != null)
+            {
+                Ui.PlaceCenter(image.rectTransform, 22f, row.sizeDelta.y / 2f, 20f, 20f);
+            }
+
             void Show(bool on, bool animate)
             {
                 label.text = text(on);
@@ -176,7 +203,6 @@ namespace KnittedPicture.Game
                 var tint = dimWhenOff && !on ? MenuStyle.Quiet : MenuStyle.Ink;
                 image.color = tint;
                 var rt = image.rectTransform;
-                rt.anchoredPosition = new Vector2(Inner / 2f - label.preferredWidth / 2f - 6f, rt.anchoredPosition.y);
 
                 // Сменился значок: новый вырастает с 0.25 до 1 и проявляется за 0.3 с, без отскока. У музыки спрайт
                 // один, её состояние читается цветом, поэтому она не «выпрыгивает». «Меньше движения» — сразу итог.
