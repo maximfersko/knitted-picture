@@ -50,6 +50,17 @@ namespace KnittedPicture.Game
             }
 
             BuildActions();
+            if (StitchNotebookPopup.IsAvailable(App))
+            {
+                const float height = 46f;
+                var row = Ui.Card(content, "StitchNotebook", 20f, y - 4f, cardW, height, 12f, MenuStyle.Paper, MenuStyle.Line, 1f, true);
+                Ui.Fit(Ui.Label(row, L.T("Тетрадь мастера"), 15f, MenuStyle.Ink, 14f, 0f, cardW - 86f, height,
+                    true, TextAnchor.MiddleLeft), 11);
+                Ui.Label(row, StitchNotebookPopup.Completed(App) + "/3", 13f, MenuStyle.Quiet,
+                    cardW - 64f, 0f, 50f, height, false, TextAnchor.MiddleRight);
+                row.gameObject.AddComponent<Tap>().OnClick(() => App.ShowPopup(new StitchNotebookPopup(App)));
+                y += height + 6f;
+            }
 
             for (var c = 0; c < Collections.All.Length; c++)
             {
