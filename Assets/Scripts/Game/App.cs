@@ -555,6 +555,7 @@ namespace KnittedPicture.Game
 
             if (paused)
             {
+                if (Progress == null) { return; }
                 TrackBackground();
                 Save();
                 (_screen as GameScreen)?.AutoPause();
@@ -597,7 +598,7 @@ namespace KnittedPicture.Game
 
         private void OnApplicationQuit()
         {
-            if (!ManualTestActive && !SaveStore.WasCleared)
+            if (Progress != null && !ManualTestActive && !SaveStore.WasCleared)
             {
                 Save();
                 Reminders.Schedule(Progress, Today);
