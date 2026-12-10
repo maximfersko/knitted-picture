@@ -22,6 +22,7 @@ namespace KnittedPicture.Game
         private readonly Dictionary<GameObject, Renderer> _renderers = new Dictionary<GameObject, Renderer>();
         private bool _configured;
         private bool _dirty;
+        private int _nextOrder;
 
         public void Configure()
         {
@@ -110,8 +111,13 @@ namespace KnittedPicture.Game
             _objects.Add(obj);
             foreach (var renderer in obj.GetComponentsInChildren<Renderer>())
             {
-                if (renderer.enabled) { _renderers[obj] = renderer; break; }
+                if (!renderer.enabled) { continue; }
+                // Порядок отрисовки задан порядком создания: новая награда ложится поверх прежних.
+                renderer.sortingOrder = ++_nextOrder;
+                _renderers[obj] = renderer;
+                break;
             }
+            _dirty = true;
             return obj;
         }
 
@@ -123,8 +129,17 @@ namespace KnittedPicture.Game
             var local = _image.rectTransform.InverseTransformPoint(world);
             var center = _image.rectTransform.rect.center;
             obj.transform.localPosition = new Vector3(local.x - center.x, local.y - center.y, 0);
-            obj.transform.localScale = Vector3.one * size;
-            obj.transform.localRotation = Quaternion.Euler(-70, -24, angle);
+            if (obj.TryGetComponent<SpriteRenderer>(out var sprite))
+            {
+                var extent = Mathf.Max(sprite.sprite.bounds.size.x, sprite.sprite.bounds.size.y);
+                obj.transform.localScale = Vector3.one * (76f * size / Mathf.Max(extent, 0.001f));
+                obj.transform.localRotation = Quaternion.Euler(0f, 0f, angle);
+            }
+            else
+            {
+                obj.transform.localScale = Vector3.one * size;
+                obj.transform.localRotation = Quaternion.Euler(-70, -24, angle);
+            }
             _dirty = true;
         }
 
@@ -134,6 +149,12 @@ namespace KnittedPicture.Game
         /// <summary>Прозрачность последовательно исчезающего предмета без сжатия.</summary>
         public void Opacity(GameObject obj, float opacity)
         {
+            if (obj.TryGetComponent<SpriteRenderer>(out var sprite))
+            {
+                sprite.color = Palette.WithAlpha(Color.white, opacity);
+                _dirty = true;
+                return;
+            }
             if (_renderers.TryGetValue(obj, out var renderer) && renderer != null && renderer.sharedMaterial != null)
             {
                 renderer.sharedMaterial.SetFloat("_Opacity", opacity);

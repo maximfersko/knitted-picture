@@ -63,15 +63,15 @@ namespace KnittedPicture.Game
     {
         /// <summary>after — что показать следом, когда окно закрыто (например, знакомство с бонусами пряжи).</summary>
         public BoosterIntroPopup(App app, BoosterType type, Action? after = null)
-            : base(app)
+            : base(app, menu: true)
         {
             Closed = after;
-            AddIcon(BoosterInfo.Icon(type), Palette.Primary, Palette.PrimarySoft, 76);
+            AddIcon(BoosterInfo.Icon(type), MenuStyle.Accent, MenuStyle.Surface, 64);
             AddTitle(L.T("Новый бустер"), 24);
             AddText(BoosterInfo.Name(type), 20, 1);
             AddText(BoosterInfo.Description(type), 16, 2.2f);
             AddText(L.F("+{0} в подарок", Economy.FreeOnUnlock), 16, 1);
-            AddPrimary(L.T("Понятно")).OnClick(Close);
+            AddMenuPrimary(L.T("Понятно")).OnClick(Close);
             Finish(8);
         }
     }

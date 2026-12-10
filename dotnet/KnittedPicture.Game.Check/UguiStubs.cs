@@ -107,8 +107,6 @@ namespace UnityEngine.EventSystems
 
         public float clickTime { get; set; }
 
-        public bool eligibleForClick { get; set; }
-
         public bool dragging { get; set; }
 
         public bool useDragThreshold { get; set; }

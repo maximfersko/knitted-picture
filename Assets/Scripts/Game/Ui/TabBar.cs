@@ -75,15 +75,32 @@ namespace KnittedPicture.Game
             var cell = Ui.Image(bar, "Tab" + tab, null, Color.clear, true);
             Ui.Place(cell.rectTransform, index * cellW, 0, cellW, Height);
             var rt = cell.rectTransform;
+            RectTransform? activeMarker = null;
             if (on)
             {
                 var marker = Ui.Box(rt, "Active", 1.5f, MenuStyle.Accent);
                 Ui.PlaceCenter(marker.rectTransform, cellW / 2f, 61f, 34f, 3f);
+                activeMarker = marker.rectTransform;
             }
 
             var glyph = tab == MainTab.Yarn ? MenuGlyph.Yarn : tab == MainTab.Album ? MenuGlyph.Album : MenuGlyph.Home;
-            var icon = Ui.Image(rt, "Icon", Art.MenuIcon(glyph), color);
+            var physical = ItemIcons.TryGet(glyph, out var item);
+            var icon = Ui.Image(rt, "Icon", physical ? item : Art.MenuIcon(glyph), physical ? Color.white : color);
             Ui.PlaceCenter(icon.rectTransform, cellW / 2f, 22f, 24f, 24f);
+            if (on && !Tweens.Calm)
+            {
+                var rest = icon.rectTransform.anchoredPosition;
+                icon.rectTransform.anchoredPosition = rest + Vector2.down * 3f;
+                if (activeMarker != null) { activeMarker.localScale = new Vector3(0.45f, 1f, 1f); }
+                Tweens.Run(icon, 0.22f, t =>
+                {
+                    icon.rectTransform.anchoredPosition = rest + Vector2.down * (3f * (1f - Ease.OutCubic(t)));
+                    if (activeMarker != null)
+                    {
+                        activeMarker.localScale = new Vector3(Mathf.Lerp(0.45f, 1f, Ease.OutCubic(t)), 1f, 1f);
+                    }
+                });
+            }
             Ui.Fit(Ui.Label(rt, title, 13f, color, 2f, 37f, cellW - 4f, 21f, on), 10);
             if (badge > 0)
             {

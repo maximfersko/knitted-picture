@@ -151,7 +151,7 @@ namespace KnittedPicture.Game
             {
                 outline.enabled = true;
                 var image = outline;
-                Tweens.Run(image, 0.5f, t => image.color = Color.Lerp(Palette.Danger, Palette.SlotEmpty, t));
+                Tweens.Run(image, 0.5f, t => image.color = Color.Lerp(Palette.Danger, Palette.WorkshopSlot, t));
             }
 
             // Сначала причина прямо на поле (кольца и короткая выноска), потом окно. Тап пропускает.

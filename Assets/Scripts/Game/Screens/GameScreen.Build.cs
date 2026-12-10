@@ -15,7 +15,7 @@ namespace KnittedPicture.Game
 
         private void BuildHud()
         {
-            Ui.RoundButton(Root, Icon.Pause, Pad, 8).OnClick(() =>
+            Ui.RoundButton(Root, Icon.Pause, Pad, 8, menu: true).OnClick(() =>
             {
                 if (!_ended)
                 {
@@ -23,21 +23,27 @@ namespace KnittedPicture.Game
                 }
             });
 
-            // Только номер: у сложного плашка красная. Подсказка уровня открывается тапом по плашке.
-            var hasTip = !string.IsNullOrEmpty(_level.tip);
+            // Плашка уровня открывает правило. Значок показывает, что на неё можно нажать.
+            var hasTip = !string.IsNullOrEmpty(_level.tip) || !string.IsNullOrEmpty(_introStatusText);
             var text = _run.Pattern ? L.T("Узор дня") : _level.id.ToString();
             var width = _run.Pattern ? 120f : 64f;
             var pill = Ui.Card(Root, "Level", W / 2f - width / 2f, 8, width, 44, 22,
-                _level.hard ? Palette.Danger : Palette.Card, Palette.CardShadow, _level.hard ? 0f : 2f, hasTip);
-            Ui.Fit(Ui.Label(pill, text, 20, _level.hard ? Color.white : Palette.Ink, 6, 0, width - 12, 44), 12);
+                _level.hard ? Palette.Danger : MenuStyle.Paper, MenuStyle.Line, 0f, hasTip);
+            var pillInk = _level.hard ? Color.white : MenuStyle.Ink;
+            Ui.Fit(Ui.Label(pill, text, 20, pillInk, 6, 0, width - (hasTip ? 27f : 12f), 44), 12);
             if (hasTip)
             {
-                // Подсказка уровня исчезает сама; вернуть её можно тапом по плашке уровня.
+                Ui.IconImage(pill, Icon.Info, pillInk, width - 13f, 22f, 14f);
                 pill.gameObject.AddComponent<Tap>().OnClick(() =>
                 {
                     if (!_ended && !_failShown)
                     {
-                        App.ShowPopup(new InfoPopup(App, L.T("Подсказка уровня"), _level.Tip));
+                        _introTipPending = false;
+                        HideTip();
+                        var info = string.IsNullOrEmpty(_level.tip) ? _introStatusText
+                            : string.IsNullOrEmpty(_introStatusText) ? _level.Tip
+                            : _level.Tip + "\n\n" + _introStatusText;
+                        App.ShowPopup(new InfoPopup(App, L.T("Подсказка уровня"), info, menu: true));
                     }
                 });
             }
@@ -71,7 +77,7 @@ namespace KnittedPicture.Game
             // тусклый и без «+N», чтобы не обещать монеты, которых не будет.
             var idle = perk == YarnPerk.Coins && (_run.Pattern || progress.IsCompleted(_level.id));
             var width = idle ? 44f : 72f;
-            var pill = Ui.Card(Root, "YarnBadge", W - Pad - width, 8, width, 44, 22, Palette.Card, Palette.CardShadow, 2f, true);
+            var pill = Ui.Card(Root, "YarnBadge", W - Pad - width, 8, width, 44, 22, MenuStyle.Paper, MenuStyle.Line, 0f, true);
             YarnView.Create(pill, yarn, idle ? 22f : 24f, 22f, 26f, true);
             if (idle)
             {
@@ -79,7 +85,7 @@ namespace KnittedPicture.Game
             }
             else
             {
-                Ui.Fit(Ui.Label(pill, "+" + bonus, 16, Palette.Ink, 40f, 0, width - 46f, 44, true, TextAnchor.MiddleLeft), 11);
+                Ui.Fit(Ui.Label(pill, "+" + bonus, 16, MenuStyle.Ink, 40f, 0, width - 46f, 44, true, TextAnchor.MiddleLeft), 11);
             }
 
             pill.gameObject.AddComponent<Tap>().OnClick(() =>
@@ -99,13 +105,13 @@ namespace KnittedPicture.Game
             _timerW = W - 44f - 100f;
             var yarn = Ui.Image(Root, "Target", Art2.YarnBall(_colors[0]), Color.white);
             Ui.PlaceCenter(yarn.rectTransform, 26, y + 13, 24, 24);
-            var track = Ui.Box(Root, "TimerTrack", 5, Palette.Track);
+            var track = Ui.Box(Root, "TimerTrack", 5, MenuStyle.Line);
             Ui.Place(track.rectTransform, _timerX, y + 8, _timerW, 10);
             _timerFillImage = Ui.Box(track.rectTransform, "Fill", 5, Palette.Primary);
             _timerFill = _timerFillImage.rectTransform;
             Ui.Place(_timerFill, 0, 0, _timerW, 10);
-            _timerIcon = Ui.IconImage(Root, Icon.Moth, Palette.WithAlpha(Palette.Ink, 0.5f), _timerX + _timerW + 16f, y + 13, 18);
-            _timerText = Ui.Label(Root, "", 16, Palette.Ink, W - Pad - 56, y, 56, 26, true, TextAnchor.MiddleRight);
+            _timerIcon = Ui.IconImage(Root, Icon.Moth, Palette.WithAlpha(MenuStyle.Ink, 0.5f), _timerX + _timerW + 16f, y + 13, 18);
+            _timerText = Ui.Label(Root, "", 16, MenuStyle.Ink, W - Pad - 56, y, 56, 26, true, TextAnchor.MiddleRight);
 
             // Опора справа посередине: на сердцебиении цифры растут от своего края, а не уезжают.
             _timerText.rectTransform.pivot = new Vector2(1f, 0.5f);
@@ -132,7 +138,7 @@ namespace KnittedPicture.Game
             // Тап по цели — короткая справка; игра на это время стоит.
             var info = L.F("Вяжи петли в золотом кольце, пока горит комбо: +{0} {1} за каждую", _goldPerLoop, YarnCatalog.CoinsWord(_goldPerLoop));
             chip.gameObject.AddComponent<Tap>().OnClick(() => App.ShowPopup(new InfoPopup(App, L.T("Золотые петли"), info)));
-            Ui.IconImage(chip, Icon.Star, Palette.Coin, 18, 14, 18);
+            Ui.Star(chip, true, Palette.Coin, 18, 14, 18);
             _goldGoal = Ui.Fit(Ui.Label(chip, "", 14, Palette.Ink, 32, 0, chipW - 38, 28, true, TextAnchor.MiddleLeft), 10);
             RefreshGoals();
         }
@@ -148,6 +154,21 @@ namespace KnittedPicture.Game
         private void ComputeLayout()
         {
             _top = (_game.TimeLimit > 0 ? 96f : 62f) + (HasGoals ? 34f : 0f);
+            var statusHeight = PrepareIntroBanner();
+            _top += statusHeight;
+            ComputeFieldLayout();
+            var footer = _game.Band > 0 ? 48f : 26f;
+            if (statusHeight > 0f && _loomY - 10f - _top - 16f - footer < 80f)
+            {
+                // При нехватке места тот же статус остаётся в справке по номеру уровня.
+                CancelIntroBanner();
+                _top -= statusHeight;
+                ComputeFieldLayout();
+            }
+        }
+
+        private void ComputeFieldLayout()
+        {
             // На первых уровнях бустеров нет: их место отдаём полю, а клубки делаем крупнее.
             var boosterRow = new[] { BoosterType.Scissors, BoosterType.Undo, BoosterType.Slot }.Any(t => App.Progress.IsBoosterOpen(t, BoosterLevel));
             var boostersY = boosterRow ? H - 10f - 60f : H - 4f;
@@ -205,9 +226,9 @@ namespace KnittedPicture.Game
         private void BuildLoom()
         {
             // Подписи станка нет: слоты видны. Надпись появляется, только когда места кончаются.
-            _loomTitle = Ui.Label(Root, "", 13, Palette.Ink2, Pad + 6, _loomY + 2f, 120, 24, true, TextAnchor.MiddleLeft);
-            _loomLabel = Ui.Label(Root, "", 13, Palette.Ink2, W - Pad - 186, _loomY + 2f, 180, 24, true, TextAnchor.MiddleRight);
-            _loomBgImage = Ui.Box(Root, "Loom", 22, Palette.LoomBg);
+            _loomTitle = Ui.Label(Root, "", 13, MenuStyle.Quiet, Pad + 6, _loomY + 2f, 120, 24, true, TextAnchor.MiddleLeft);
+            _loomLabel = Ui.Label(Root, "", 13, MenuStyle.Quiet, W - Pad - 186, _loomY + 2f, 180, 24, true, TextAnchor.MiddleRight);
+            _loomBgImage = Ui.Box(Root, "Loom", 22, Palette.WorkshopLoom);
             _loomBg = Ui.Layer(_loomBgImage.rectTransform, true);
             Ui.Place(_loomBg, Pad, _loomY + LoomTop, W - 2 * Pad, LoomH);
             // Рамки тревоги и «Разгона» лежат ровно по краю станка, внутрь, а не выступают на соседей.
@@ -247,9 +268,19 @@ namespace KnittedPicture.Game
         {
             Ui.Clear(_loomBg);
 
+            // Полотно внутри края лотка; маска сохраняет скруглённый силуэт при повторе текстуры.
+            var textileMask = Ui.Box(_loomBg, "LinenMask", 20f, Color.white);
+            Ui.Place(textileMask.rectTransform, 2f, 2f, W - 2f * Pad - 4f, LoomH - 4f);
+            textileMask.gameObject.AddComponent<Mask>().showMaskGraphic = false;
+            var textile = Ui.Stretch(Ui.Node(textileMask.rectTransform, "Linen")).gameObject.AddComponent<RawImage>();
+            textile.texture = Art2.Linen;
+            textile.uvRect = new Rect(0f, 0f, (W - 2f * Pad - 4f) / 40f, (LoomH - 4f) / 40f);
+            textile.color = new Color(1f, 1f, 1f, 0.16f);
+            textile.raycastTarget = false;
+
             // Радиус станка 22 = радиус лунок 14 + отступ 8: углы лунок и станка концентричны.
             // Чёткий контур лотка (внутри станка: трясётся и пружинит вместе с ним).
-            Ui.Outline(_loomBg, 22, Palette.Line, 1.5f);
+            Ui.Outline(_loomBg, 22, MenuStyle.Line, 1.5f);
             var n = _game.Slots.Count;
             const float gap = SlotGap;
             var slotW = (W - 2 * Pad - 16f - gap * (n - 1)) / n;
@@ -261,10 +292,20 @@ namespace KnittedPicture.Game
             for (var i = 0; i < n; i++)
             {
                 // Слот — выточенная лунка (вдавленная плашка с тенью сверху и кромкой), а не плоский квадрат.
-                var frame = Ui.Box(_loomBg, "Slot", 14, Palette.Card);
+                var frame = Ui.Box(_loomBg, "Slot", 14, Palette.WorkshopWell);
                 frame.gameObject.name = "Slot" + i;
                 Ui.Place(frame.rectTransform, 8 + i * (slotW + gap), 8, slotW, 58);
-                var outline = Ui.Image(frame.rectTransform, "Outline", Art.RoundRectOutline(14, 2), Palette.SlotEmpty);
+                var nest = FieldCraftArt.Nest;
+                if (nest != null)
+                {
+                    // Декор позади мотка: прежняя рамка остаётся зоной нажатия и родителем подсказок.
+                    frame.color = Color.clear;
+                    var well = Ui.Image(frame.rectTransform, "Nest", nest, Color.white);
+                    well.preserveAspect = true;
+                    well.raycastTarget = false;
+                    Ui.Stretch(well.rectTransform);
+                }
+                var outline = Ui.Image(frame.rectTransform, "Outline", Art.RoundRectOutline(14, 2), Palette.WorkshopSlot);
                 outline.type = Image.Type.Sliced;
                 outline.pixelsPerUnitMultiplier = Art.Density;
                 Ui.Stretch(outline.rectTransform);
@@ -313,30 +354,68 @@ namespace KnittedPicture.Game
 
         private void ShowIntro()
         {
-            _introTipPending = !string.IsNullOrEmpty(_level.tip);
+            var beginnerReplay = !_run.Pattern && _level.id <= 4 && App.Progress.IsCompleted(_level.id);
+            _introTipPending = !string.IsNullOrEmpty(_level.tip) && !beginnerReplay;
             _introTipDelay = 0.6f;
 
-            // Один баннер на старте — самое важное: сложный уровень, иначе загадка, иначе подарок серии.
-            var bannerY = _top + 40f;
+            StartIntroBanner();
+        }
+
+        private float _introBannerHold;
+        private float _introBannerDelay;
+        private string _introStatusText = string.Empty;
+        private Color _introStatusInk;
+
+        private void ChooseIntroStatus()
+        {
+            if (_game.Taps > 0) { return; }
+            _introBannerHold = 1.6f;
+            _introBannerDelay = 0f;
             if (_run.StuckHelp)
             {
-                // Застрявшему: тёплое слово вместо «сложно», помощь уже выдана (ножницы, если открыты, и подсказка хода).
-                Banner(ScissorsOpen() ? L.T("Не сдаёмся: ножницы в подарок на эту попытку") : L.T("Не сдаёмся: подсказка хода включена"),
-                    Palette.CoinShadow, bannerY, 0.3f, 3.2f);
+                _introStatusText = ScissorsOpen() ? L.T("Не сдаёмся: ножницы в подарок на эту попытку") : L.T("Не сдаёмся: подсказка хода включена");
+                _introStatusInk = Palette.CoinInk;
+                _introBannerHold = 3.2f;
+                _introBannerDelay = 0.3f;
             }
             else if (_level.mystery)
             {
-                Banner(L.T("Загадка: что получится?"), Palette.Link, bannerY);
+                _introStatusText = L.T("Загадка: что получится?");
+                _introStatusInk = MenuStyle.Accent;
             }
             else if (_run.Warm.Any)
             {
-                Banner(L.F("Серия ×{0}: {1}", _run.WarmStreak, WarmGifts(_run.Warm)), Palette.CoinShadow, bannerY, 0.3f);
+                _introStatusText = L.F("Серия ×{0}: {1}", _run.WarmStreak, WarmGifts(_run.Warm));
+                _introStatusInk = Palette.CoinInk;
+                _introBannerDelay = 0.3f;
             }
             else if (_level.hard)
             {
-                Banner(L.T("Сложный уровень"), Palette.Danger, bannerY);
+                _introStatusText = L.T("Сложный уровень");
+                _introStatusInk = Palette.Danger;
             }
         }
+
+        /// <summary>Измерить единственную стартовую строку до расчёта размера картинки.</summary>
+        private float PrepareIntroBanner()
+        {
+            if (string.IsNullOrEmpty(_introStatusText)) { return 0f; }
+            var width = W - 2f * Pad;
+            var banner = Ui.Card(Root, "Banner", Pad, _top, width, 32f, 8f, MenuStyle.Paper, MenuStyle.Line, 0f);
+            var label = Ui.Label(banner, _introStatusText, 14f, _introStatusInk, 12f, 0f, width - 24f, 32f);
+            label.resizeTextForBestFit = false;
+            var height = Mathf.Max(32f, label.preferredHeight + 12f);
+            Ui.Place(label.rectTransform, 12f, 0f, width - 24f, height);
+            banner.sizeDelta = new Vector2(width, height);
+            Ui.Stretch((RectTransform)banner.Find("Face"));
+            var group = Ui.Group(banner);
+            group.alpha = 0f;
+            group.blocksRaycasts = false;
+            _introBanner = banner;
+            _introBannerBusy = true;
+            return height + 8f;
+        }
+
 
         /// <summary>Уровень, по которому открыты бустеры: у «узора дня» — текущий уровень кампании.</summary>
         private int BoosterLevel => _run.Pattern ? App.Progress.CurrentLevel : _level.id;
@@ -372,32 +451,22 @@ namespace KnittedPicture.Game
         /// <summary>Ножницы на этом уровне уже открыты: подарок «Не сдаёмся» включает и их.</summary>
         private bool ScissorsOpen() => App.Progress.IsBoosterOpen(BoosterType.Scissors, BoosterLevel);
 
-        private void Banner(string text, Color color, float y, float delay = 0f, float hold = 1.6f)
+        private void StartIntroBanner()
         {
-            _introBannerBusy = true;
-            var width = Mathf.Min(W - 2 * Pad, 320f);
-            var banner = Ui.Card(Root, "Banner", W / 2f - width / 2f, y, width, 56, 28, color, color, 0f);
-            _introBanner = banner;
-            Ui.Fit(Ui.Label(banner, text, 20, Color.white, 14, 0, width - 28, 56), 13);
-            var group = banner.gameObject.AddComponent<CanvasGroup>();
-            group.blocksRaycasts = false;
-
-            // До своего часа плашка невидима и сжата: масштаб и ход к исчезновению запускаются только по истечении задержки,
-            // иначе её было бы видно сжатой до появления.
-            group.alpha = 0f;
-            banner.localScale = Vector3.zero;
-            Tweens.Delay(banner, delay, () =>
+            if (_introBanner == null) { return; }
+            var banner = _introBanner;
+            var group = banner.GetComponent<CanvasGroup>();
+            Tweens.Delay(banner, _introBannerDelay, () =>
             {
-                if (App.CurrentScreen != this || _ended || _finishing || _failShown || _scissors || _game.Status != GameStatus.Playing)
+                if (App.CurrentScreen != this || _ended || _finishing || _failShown || _scissors || _game.Taps > 0 ||
+                    _game.Status != GameStatus.Playing)
                 {
-                    _introBannerBusy = false;
-                    _introBanner = null;
-                    Object.Destroy(banner.gameObject);
+                    CancelIntroBanner();
                     return;
                 }
-                group.alpha = 1f;
-                Tweens.Scale(banner, 0.6f, 1f, 0.3f, Ease.OutBack);
-                Tweens.Fade(group, 1f, 0f, 0.4f, () => { _introBannerBusy = false; _introBanner = null; Object.Destroy(banner.gameObject); }, hold);
+                Tweens.Fade(group, 0f, 1f, 0.12f);
+                Tweens.Delay(banner, _introBannerHold, () =>
+                    Tweens.Fade(group, group.alpha, 0f, 0.18f, CancelIntroBanner));
             });
         }
     }

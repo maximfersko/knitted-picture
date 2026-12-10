@@ -251,9 +251,13 @@ namespace KnittedPicture.Game
         {
             if (App.CurrentScreen != this || _ended || _finishing || _failShown || App.HasPopups || _game.Status != GameStatus.Playing)
             {
+                _loomFullTime = 0f;
                 return;
             }
             if (_game.Taps > 0) { _introTipPending = false; }
+            var waitingForSlot = !_loomTipDone && !_run.Pattern && _level.id <= LoomFullTipMaxLevel &&
+                !_scissors && !_introTipPending && !IntroSlotBusy && !GameplayToastBusy && _game.FreeSlots == 0 && _game.IsBusy;
+            _loomFullTime = waitingForSlot ? _loomFullTime + dt : 0f;
             if (GameplayToastBusy) { return; }
             if (_introTipPending)
             {
@@ -261,7 +265,7 @@ namespace KnittedPicture.Game
                 if (_introTipDelay <= 0f && !IntroSlotBusy && !_scissors)
                 {
                     _introTipPending = false;
-                    ShowTip();
+                    ShowIntroTip();
                 }
             }
             if (_manualTensionPending)
@@ -281,16 +285,28 @@ namespace KnittedPicture.Game
             }
         }
 
-        private void ShowTip()
+        private void ShowIntroTip()
         {
             if (_game.Taps > 0)
             {
                 return;
             }
 
-            ShowTip(_level.id == 1
-                ? L.T("Тапни клубок. Удерживай его, чтобы увидеть первые петли")
-                : _level.tip, null, false);
+            RectTransform? firstCell = null;
+            if (_level.id == 2)
+            {
+                for (var x = 0; x < _game.Width; x++)
+                {
+                    var y = _game.ActiveFrontY(x);
+                    if (y >= 0)
+                    {
+                        firstCell = _picture.CellRect(x, y);
+                        break;
+                    }
+                }
+            }
+
+            ShowTip(_level.tip, firstCell, false, outlineTarget: firstCell != null);
         }
 
         /// <summary>
@@ -338,20 +354,14 @@ namespace KnittedPicture.Game
             _tipKeep = true;
         }
 
-        /// <summary>
-        /// Станок впервые заполнился на одном из первых уровней: коротко объяснить затор прямо над станком, пока
-        /// игрок не встретил его на деле. Один раз за игру. Не мешает выноске уровня (ждёт, пока она уйдёт) и
-        /// разбору затора (тот прячет эту выноску и показывает свою).
-        /// </summary>
+        /// <summary>Заполненный, но работающий станок объясняем только после заметного ожидания.</summary>
         private void MaybeLoomFullTip()
         {
-            if (_loomTipDone || _level.id > LoomFullTipMaxLevel || _run.Pattern || _ended || _finishing || _failShown || _scissors || IntroSlotBusy || _introTipPending ||
-                GameplayToastBusy || App.HasPopups || _game.Status != GameStatus.Playing || _game.FreeSlots != 0)
+            if (_loomTipDone || _loomFullTime < LoomFullTipDelay || IntroSlotBusy || _game.Status != GameStatus.Playing)
             {
                 return;
             }
 
-            // Совет уже показывали (раньше или только что): больше не спрашиваем сохранение, метод зовётся каждый кадр.
             _loomTipDone = true;
             if (!App.Progress.TakeLoomFullIntro())
             {
@@ -359,16 +369,15 @@ namespace KnittedPicture.Game
             }
 
             App.Save();
-            ShowTip(L.T("Места кончились, а работы нет? Это затор. Бери клубки, которым сразу есть дело"), _loomBg, false);
+            ShowTip(L.T("Станок занят. Подожди, пока освободится место"), _loomBg, false, outlineTarget: true);
             _loomFullTip = _tip != null;
             _tipKeep = _loomFullTip;
         }
 
-        /// <summary>Совет о заторе показан (сейчас или раньше): проверка по сохранению больше не нужна.</summary>
         private bool _loomTipDone;
-
-        /// <summary>До какого уровня включительно показывается совет о заторе.</summary>
+        private float _loomFullTime;
         private const int LoomFullTipMaxLevel = 4;
+        private const float LoomFullTipDelay = 0.65f;
 
         /// <summary>Отмена вводного баннера перед более важной подсказкой или режимом ножниц.</summary>
         private void CancelIntroBanner()
@@ -383,7 +392,7 @@ namespace KnittedPicture.Game
             Object.Destroy(banner.gameObject);
         }
 
-        private void ShowTip(string tipText, RectTransform? target, bool below)
+        private void ShowTip(string tipText, RectTransform? target, bool below, bool outlineTarget = false)
         {
             if (_ended || _finishing || _tip != null || string.IsNullOrEmpty(tipText))
             {
@@ -405,8 +414,8 @@ namespace KnittedPicture.Game
                 (target, below) = TipTarget(tipText.ToLowerInvariant());
             }
 
-            // Правило остаётся у верхнего края картинки, а целевой клубок выделяется на поле.
-            if (target != null && _fieldContent != null && target.IsChildOf(_fieldContent))
+            // Правило остаётся у верхнего края картинки, а пример выделяется прямо на поле или полотне.
+            if (target != null && (outlineTarget || target.IsChildOf(_fieldContent)))
             {
                 _tipTargetOutline = Outline(target, Palette.CoinShadow);
                 target = null;
@@ -532,17 +541,19 @@ namespace KnittedPicture.Game
             {
                 match = s => _game.IsForeign(s);
             }
-            else if (tip.Contains("тапни клубок"))
+            else if (tip.Contains("тапни передний клубок"))
             {
                 match = s => _game.HasWork(s);
             }
 
             if (match != null)
             {
+                var frontOnly = tip.Contains("передний клубок");
                 foreach (var f in _field)
                 {
                     var column = _game.Column(f.Column);
-                    if (f.Depth < column.Count && column[f.Depth].Id == f.SpoolId && match(column[f.Depth]))
+                    if ((!frontOnly || f.Depth == 0) && f.Depth < column.Count &&
+                        column[f.Depth].Id == f.SpoolId && match(column[f.Depth]))
                     {
                         return (f.View.Root, false);
                     }

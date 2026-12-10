@@ -597,9 +597,8 @@ namespace KnittedPicture.Game
             {
                 for (var i = 0; i < 3; i++)
                 {
-                    var star = Ui.Image(scene, "Star", Art.Icon(Icon.Star), Palette.Coin);
                     var x = _sw / 2f + (i - 1) * 52f;
-                    Ui.PlaceCenter(star.rectTransform, x, 28f - (i == 1 ? 4f : 0f), i == 1 ? 46f : 38f, i == 1 ? 46f : 38f);
+                    var star = Ui.Star(scene, true, Palette.Coin, x, 28f - (i == 1 ? 4f : 0f), i == 1 ? 46f : 38f);
                     star.rectTransform.localScale = Vector3.zero;
                     var rt = star.rectTransform;
                     Tweens.Delay(rt, i * 0.2f, () =>
@@ -889,7 +888,7 @@ namespace KnittedPicture.Game
                 var stars = new List<Image>();
                 for (var s = 0; s < count; s++)
                 {
-                    stars.Add(Ui.IconImage(row, Icon.Star, Palette.Ink3, 16 + s * 13, rowH / 2f, 14));
+                    stars.Add(Ui.Star(row, false, Palette.Ink3, 16 + s * 13, rowH / 2f, 14));
                 }
 
                 Ui.Label(row, label, 13, Palette.Ink, 58, 0, _sw - 40 - 100, rowH, true, TextAnchor.MiddleLeft);

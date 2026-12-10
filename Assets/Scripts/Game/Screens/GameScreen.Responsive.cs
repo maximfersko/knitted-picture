@@ -42,6 +42,11 @@ namespace KnittedPicture.Game
             if (field != null)
             {
                 _bufferFeedback = Outline(field.View.Root, Palette.Primary);
+                var ballSize = field.View.Size;
+                var badgeSize = Mathf.Clamp(ballSize * 0.34f, 14f, 20f);
+                var badge = Ui.Image(_bufferFeedback, "Queued", Art.Circle, Palette.Primary);
+                Ui.PlaceCenter(badge.rectTransform, ballSize / 2f, 0f, badgeSize, badgeSize);
+                Ui.IconImage(badge.rectTransform, Icon.Clock, Color.white, badgeSize / 2f, badgeSize / 2f, badgeSize * 0.7f);
                 _bufferFeedbackUntil = Time.unscaledTime + ResponsiveInput.BufferWindow;
             }
         }

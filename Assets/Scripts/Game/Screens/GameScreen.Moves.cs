@@ -21,12 +21,6 @@ namespace KnittedPicture.Game
             }
 
             _idle = 0;
-            // Подсказку о натяжении не гасим мгновенным тапом, но и не держим: через секунду любой ход её убирает.
-            if (!_tipKeep || Time.unscaledTime - _tipShownAt > 1.2f)
-            {
-                HideTip();
-            }
-
             HideHint();
             CancelResponsiveInput();
             // Без ножниц работает только передний клубок. Тап по клубку из глубины раньше отправлял
@@ -80,6 +74,12 @@ namespace KnittedPicture.Game
         /// <summary>Одинаковый отклик прямого и отложенного хода, включая полёт, цели и комбо.</summary>
         private void PresentMove(MoveResult result)
         {
+            // Подсказку о натяжении не гасим мгновенным тапом, но и не держим: через секунду любой ход её убирает.
+            if (!_tipKeep || Time.unscaledTime - _tipShownAt > 1.2f)
+            {
+                HideTip();
+            }
+
             if (!App.Progress.FunnelSent(FunnelStep.FirstMove))
             {
                 App.Funnel(FunnelStep.FirstMove);
@@ -246,7 +246,7 @@ namespace KnittedPicture.Game
                 {
                     ToastOnce("foreign-loom", L.T("Эта пряжа распустится сама за 6 шагов. Ножницы освободят место сразу"));
                 }
-                else if (spool.Warmup == 0 && !_game.HasWork(spool) && !_game.IsSurplus(spool))
+                else if (IsWaitingOnLoom(spool))
                 {
                     // Бледный клубок на станке: почему он не вяжет.
                     var held = Enumerable.Range(0, _game.Width).Any(x => _game.IsHeld(x) && _game.ColorAt(x, _game.FrontY(x)) == spool.Color);

@@ -28,7 +28,7 @@ namespace KnittedPicture.Game
             var book = Ui.Place(Ui.Node(content, "Finds"), 20f, y, width, bookH);
             Ui.Stretch(Ui.Image(book, "Hit", null, Color.clear, true).rectTransform);
             MenuStyle.Rule(book, 0, 0, width);
-            Ui.PlaceCenter(Ui.Image(book, "Book", Art2.AlbumBook, Color.white).rectTransform, 20, bookH / 2f, 32, 32);
+            Ui.PlaceCenter(Ui.Image(book, "Book", Art2.AlbumBook, Color.white).rectTransform, 20, bookH / 2f, 30, 30);
             Ui.Fit(Ui.Label(book, L.T("Книга находок"), 16, MenuStyle.Ink, 42, 0, width - 142f, bookH, true, TextAnchor.MiddleLeft), 13);
             Ui.Fit(Ui.Label(book, L.F("{0} из {1}", found, YarnCatalog.Count + AlbumFrames.All.Length), 13, MenuStyle.Quiet,
                 width - 90, 0, 64, bookH, false, TextAnchor.MiddleRight), 11);
@@ -116,8 +116,15 @@ namespace KnittedPicture.Game
             {
                 const float basketW = 88f;
                 const float basketH = basketW * 96f / 120f;
-                Ui.PlaceCenter(Ui.Image(hero, "BasketBack", Art2.BasketBack, Color.white).rectTransform, 56, height / 2f, basketW, basketH);
-                Ui.PlaceCenter(Ui.Image(hero, "BasketFront", Art2.BasketFront, Color.white).rectTransform, 56, height / 2f, basketW, basketH);
+                if (ItemIcons.TryGet(ItemIcon.Basket, out var basket))
+                {
+                    Ui.PlaceCenter(Ui.Image(hero, "Basket", basket, Color.white).rectTransform, 56, height / 2f, basketW, basketH);
+                }
+                else
+                {
+                    Ui.PlaceCenter(Ui.Image(hero, "BasketBack", Art2.BasketBack, Color.white).rectTransform, 56, height / 2f, basketW, basketH);
+                    Ui.PlaceCenter(Ui.Image(hero, "BasketFront", Art2.BasketFront, Color.white).rectTransform, 56, height / 2f, basketW, basketH);
+                }
                 Ui.Fit(Ui.Label(hero, L.T("Корзинка пряжи"), 19, MenuStyle.Ink, textX, 14, width - textX - 48f, 42f,
                     true, TextAnchor.MiddleLeft), 13);
             }

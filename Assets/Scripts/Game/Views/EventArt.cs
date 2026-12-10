@@ -24,7 +24,9 @@ namespace KnittedPicture.Game
                 EventKind.Chest => MenuGlyph.Chest,
                 _ => MenuGlyph.Pattern,
             };
-            var icon = Ui.Image(parent, "Event" + kind, Art.MenuIcon(glyph), ready ? MenuStyle.Accent : MenuStyle.Quiet);
+            Sprite? item = null;
+            var physical = size >= Ui.PhysicalIconMin && ItemIcons.TryGet(glyph, out item);
+            var icon = Ui.Image(parent, "Event" + kind, physical ? item : Art.MenuIcon(glyph), physical ? Color.white : ready ? MenuStyle.Accent : MenuStyle.Quiet);
             Ui.PlaceCenter(icon.rectTransform, cx, cy, size, size);
         }
     }

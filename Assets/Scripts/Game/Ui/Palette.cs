@@ -20,7 +20,7 @@ namespace KnittedPicture.Game
         /// </summary>
         private static readonly Color[] Grounds =
         {
-            Hex("#E9ECF0"), // Уютные мелочи — светлый графит
+            Hex("#EDE6D8"), // Уютные мелочи — тёплый лён
             Hex("#E2EBE4"), // Сад — шалфей
             Hex("#EDE7DF"), // Зверята — песок
             Hex("#EEE5E0"), // Вкусняшки — глина
@@ -56,6 +56,10 @@ namespace KnittedPicture.Game
         public static readonly Color Ink2 = Hex("#4A5563");
         // Вторичный текст: контраст с белым 4.7:1 (WCAG AA для мелкого текста — от 4.5:1).
         public static readonly Color Ink3 = Hex("#677382");
+        /// <summary>Льняной лоток и тёплая бумага его вдавленных держателей.</summary>
+        public static readonly Color WorkshopLoom = Hex("#E8DDC9");
+        public static readonly Color WorkshopWell = Hex("#F4EAD7");
+        public static readonly Color WorkshopSlot = Hex("#BAAC92");
         public static readonly Color LoomBg = Hex("#E0E5EB");
         public static readonly Color SlotEmpty = Hex("#C5CDD7");
         public static readonly Color Track = Hex("#E2E6EB");

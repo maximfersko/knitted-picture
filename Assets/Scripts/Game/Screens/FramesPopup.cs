@@ -186,8 +186,7 @@ namespace KnittedPicture.Game
             {
                 // Не продаётся: откуда она берётся.
                 var how = frame.Source == FrameSource.Season ? L.T("финал сезона") : L.F("все звёзды «{0}»", Collections.All[frame.Tag].Name);
-                var lockIcon = Ui.Image(cell, "Lock", Art.Icon(Icon.Lock), MenuStyle.Quiet);
-                Ui.PlaceCenter(lockIcon.rectTransform, 14f, by + bh / 2f, 14, 14);
+                Ui.Lock(cell, MenuStyle.Quiet, 14f, by + bh / 2f, 14);
                 var label = Ui.Label(cell, how, 11, MenuStyle.Quiet, 24f, by, w - 28f, bh, true, TextAnchor.MiddleLeft);
                 label.lineSpacing = 0.85f;
                 Ui.Fit(label, 8);

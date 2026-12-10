@@ -719,10 +719,12 @@ namespace KnittedPicture.Game
             // Screen Space Overlay уже включает масштаб Canvas в lossyScale.
             var key = Key(x, y);
             var variant = _textileVariants[key];
-            image.sprite = Art2.Textile(variant, _coarseTextile, false);
+            var stitch = FieldCraftArt.Stitch;
+            image.sprite = stitch != null ? stitch : Art2.Textile(variant, _coarseTextile, false);
             var gloss = _glosses[key];
-            gloss.sprite = Art2.Textile(variant, _coarseTextile, true);
-            gloss.enabled = true;
+            // Новый кадр уже содержит моделирующий свет: второй блик удвоил бы шов.
+            gloss.sprite = stitch != null ? null : Art2.Textile(variant, _coarseTextile, true);
+            gloss.enabled = stitch == null;
         }
 
         /// <summary>Материалы областей исходной картинки остаются стабильными при отмене.</summary>

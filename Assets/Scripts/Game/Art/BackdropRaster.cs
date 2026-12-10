@@ -43,6 +43,14 @@ namespace KnittedPicture.Game
             var r = new Raster(size, size);
             r.Paint((x, y) =>
             {
+                if (family == 0)
+                {
+                    // Восемь пикселей на переплетение делят размер тайла без шва.
+                    var warp = 0.5f + 0.5f * MathF.Cos(x * MathF.PI / 4f);
+                    var weft = 0.5f + 0.5f * MathF.Cos(y * MathF.PI / 4f);
+                    return Rgba.White.WithAlpha(0.018f + 0.022f * warp * weft);
+                }
+
                 float u = x - 64, v = y - 64;
                 float line;
                 switch (family)

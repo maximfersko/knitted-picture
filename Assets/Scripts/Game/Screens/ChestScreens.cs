@@ -26,6 +26,8 @@ namespace KnittedPicture.Game
         }
 
         private const float CardH = 150f;
+        private const float CardItemY = 39f;
+        private const float CardItemScale = 60f / 76f;
 
         private readonly ChestContents _contents;
         private readonly Action _finished;
@@ -101,7 +103,7 @@ namespace KnittedPicture.Game
             _description.lineSpacing = 0.95f;
             Ui.Fit(_description, 11);
 
-            var tap = Ui.Button(_stage, L.T("Взять"), 24, _h - 96f, _w - 48f, 60f, MenuStyle.Accent, MenuStyle.AccentShadow, Color.white, 8);
+            var tap = MenuStyle.PrimaryButton(_stage, L.T("Взять"), 24, _h - 96f, _w - 48f, 60f);
             _button = (RectTransform)tap.transform;
             _buttonLabel = _button.GetComponentInChildren<Text>();
             _buttonGroup = _button.gameObject.AddComponent<CanvasGroup>();
@@ -276,13 +278,22 @@ namespace KnittedPicture.Game
 
         // ---------- Лоток: что уже твоё ----------
 
-        private RectTransform AddTrayChip(Action<RectTransform> icon, string text)
+        private RectTransform AddTrayChip(Action<RectTransform> icon, string text, bool wideLabel = false)
         {
-            const float w = 104f;
+            var label = Ui.Label(_stage, text, 15, MenuStyle.Ink, true, TextAnchor.MiddleLeft);
+            label.horizontalOverflow = HorizontalWrapMode.Overflow;
+            // Два коротких чипа оставляют имени мотка остальную ширину, включая узкий экран.
+            var w = wideLabel ? Mathf.Clamp(label.preferredWidth + 46f, 104f, _w - 192f) : 72f;
             var chip = Ui.Card(_stage, "Chip", 0, TrayY, w, 40, 12, MenuStyle.Paper, MenuStyle.Line, 1f);
             chip.pivot = new Vector2(0.5f, 0.5f);
             icon(chip);
-            Ui.Fit(Ui.Label(chip, text, 15, MenuStyle.Ink, 40, 0, w - 46, 40, true, TextAnchor.MiddleLeft), 10);
+            label.rectTransform.SetParent(chip, false);
+            Ui.Place(label.rectTransform, 40f, 0f, w - 46f, 40f);
+            label.resizeTextForBestFit = false;
+            while (label.fontSize > 10 && label.preferredWidth > w - 46f)
+            {
+                label.fontSize--;
+            }
             _tray.Add(chip);
             if (!Tweens.Calm)
             {
@@ -296,14 +307,17 @@ namespace KnittedPicture.Game
         /// <summary>Фишки лотка — ровным рядом по центру; новая сдвигает остальные плавно.</summary>
         private void LayoutTray()
         {
-            const float w = 104f;
             const float gap = 8f;
-            var x0 = _w / 2f - (_tray.Count * w + (_tray.Count - 1) * gap) / 2f;
+            var width = (_tray.Count - 1) * gap;
+            foreach (var chip in _tray) { width += chip.sizeDelta.x; }
+            var x0 = (_w - width) / 2f;
             for (var i = 0; i < _tray.Count; i++)
             {
                 var chip = _tray[i];
+                var w = chip.sizeDelta.x;
                 var from = chip.anchoredPosition;
-                var to = new Vector2(x0 + i * (w + gap) + w / 2f, -(TrayY + 20f));
+                var to = new Vector2(x0 + w / 2f, -(TrayY + 20f));
+                x0 += w + gap;
                 if (i == _tray.Count - 1)
                 {
                     chip.anchoredPosition = to;
@@ -372,12 +386,10 @@ namespace KnittedPicture.Game
             var visual = Ui.PlaceCenter(Ui.Node(root, "Visual"), w / 2f, CardH / 2f, w, CardH);
             var group = visual.gameObject.AddComponent<CanvasGroup>();
             group.blocksRaycasts = false;
-            var platform = Ui.Image(visual, "Pedestal", Art.Circle, Palette.WithAlpha(Palette.CoinSoft, 0.72f));
-            Ui.PlaceCenter(platform.rectTransform, w / 2f, 72, 68, 18);
-            var outline = Ui.Image(visual, "Selected", Art.Ring, Palette.CoinSoft);
-            Ui.PlaceCenter(outline.rectTransform, w / 2f, 72, 76, 25);
-            var check = Ui.Image(outline.rectTransform, "Check", Art.Icon(Icon.Check), Color.white);
-            Ui.PlaceCenter(check.rectTransform, 70, 12, 20, 20);
+            var outline = Ui.Image(visual, "Selected", Art.RoundRectOutline(12f, 2f), Palette.CoinSoft);
+            outline.type = Image.Type.Sliced;
+            outline.pixelsPerUnitMultiplier = Art.Density;
+            Ui.PlaceCenter(outline.rectTransform, w / 2f, CardH / 2f, w - 2f, CardH - 2f);
             outline.gameObject.SetActive(false);
 
             var card = (root, visual, group, outline);
@@ -391,12 +403,12 @@ namespace KnittedPicture.Game
         /// <summary>Проявляет карточку и сообщает о завершении её входа.</summary>
         private void EnterCard(RectTransform visual, CanvasGroup group, GameObject? item, float delay, Action arrived)
         {
-            var target = visual.TransformPoint(new Vector3(0, CardH / 2f - 46f, 0));
+            var target = visual.TransformPoint(new Vector3(0, CardH / 2f - CardItemY, 0));
             _rewardObjects.Add(item);
             if (Tweens.Calm)
             {
                 group.alpha = 1f;
-                if (item != null) { _rewards.Position(item, target); }
+                if (item != null) { _rewards.Position(item, target, CardItemScale); }
                 arrived();
                 return;
             }
@@ -405,7 +417,7 @@ namespace KnittedPicture.Game
             var unit = _stage.lossyScale.x;
             var launch = from + Vector3.up * 22f * unit;
             var peak = (launch + target) * 0.5f + Vector3.up * 42f * unit;
-            if (item != null) { _rewards.Position(item, from); _rewards.Opacity(item, 0f); }
+            if (item != null) { _rewards.Position(item, from, CardItemScale); _rewards.Opacity(item, 0f); }
             Tweens.Run(visual, 0.52f, t =>
             {
                 group.alpha = Mathf.Clamp01((t - 0.76f) / 0.24f);
@@ -431,7 +443,7 @@ namespace KnittedPicture.Game
                     position = target + Vector3.up * (3f * unit * Mathf.Sin(u * Mathf.PI) * (1f - u));
                     turn = 5f * Mathf.Sin(u * Mathf.PI) * (1f - u);
                 }
-                _rewards.Position(item, position, 1f, turn);
+                _rewards.Position(item, position, CardItemScale, turn);
             }, null, arrived, delay, channel: CardMotion);
         }
 
@@ -455,9 +467,9 @@ namespace KnittedPicture.Game
                 Tweens.Kill(visual, CardMotion);
                 if (item == null) { continue; }
                 var from = _rewards.WorldPosition(item);
-                var target = visual.TransformPoint(new Vector3(0, CardH / 2f - 46f + (chosen && !Tweens.Calm ? 5f : 0f), 0));
-                if (Tweens.Calm) { _rewards.Position(item, target); }
-                else { Tweens.Run(visual, 0.16f, t => _rewards.Position(item, Vector3.Lerp(from, target, t)), Ease.OutCubic, channel: CardMotion); }
+                var target = visual.TransformPoint(new Vector3(0, CardH / 2f - CardItemY + (chosen && !Tweens.Calm ? 5f : 0f), 0));
+                if (Tweens.Calm) { _rewards.Position(item, target, CardItemScale); }
+                else { Tweens.Run(visual, 0.16f, t => _rewards.Position(item, Vector3.Lerp(from, target, t), CardItemScale), Ease.OutCubic, channel: CardMotion); }
             }
 
             if (_step == Step.Boosters)
@@ -547,11 +559,11 @@ namespace KnittedPicture.Game
                 {
                     group.alpha = 1f - t;
                     if (item == null) { return; }
-                    if (isChosen) { _rewards.Position(item, Vector3.Lerp(from, to, t), Mathf.Lerp(1f, 0.65f, t)); }
+                    if (isChosen) { _rewards.Position(item, Vector3.Lerp(from, to, t), Mathf.Lerp(CardItemScale, 0.65f, t)); }
                     else
                     {
                         var drop = Vector3.down * (12f * visual.lossyScale.y * t);
-                        _rewards.Position(item, from + drop, Mathf.Lerp(1f, 0.32f, t));
+                        _rewards.Position(item, from + drop, Mathf.Lerp(CardItemScale, 0.32f, t));
                     }
                 }, Ease.InOutCubic, () => { _rewards.Remove(item); UnityEngine.Object.Destroy(root.gameObject); });
             }
@@ -581,7 +593,7 @@ namespace KnittedPicture.Game
                 var item = _rewards.Booster(type);
                 if (item == null)
                 {
-                    Ui.IconImage(visual, BoosterInfo.Icon(type), Palette.CoinSoft, w / 2f, 46, 45);
+                    Ui.IconImage(visual, BoosterInfo.Icon(type), Palette.CoinSoft, w / 2f, CardItemY, 45, physical: true);
                 }
 
                 Ui.Fit(Ui.Label(visual, BoosterInfo.Name(type), 15, Color.white, 6, 82, w - 12, 22), 11);
@@ -637,17 +649,20 @@ namespace KnittedPicture.Game
                 var item = _rewards.Yarn(yarn, golden);
                 if (item == null)
                 {
-                    YarnView.Create(visual, yarn, w / 2f, 37, 53, true, animate: false);
+                    YarnView.Create(visual, yarn, w / 2f, CardItemY, 53, true, animate: false);
                 }
 
                 var front = Ui.Node(visual, "Details");
                 Ui.Place(front, 0, 0, w, CardH);
-                Ui.Fit(Ui.Label(front, Rarities.Name(yarn.Rarity, Gender.Masculine), 10, Palette.CoinSoft, 2, 63, w - 4, 16), 8);
+                var rarityChip = Ui.Box(front, "RarityChip", 6f, RarityStyle.Soft(yarn.Rarity)).rectTransform;
+                Ui.Place(rarityChip, 4f, 72f, w - 8f, 16f);
+                Ui.Fit(Ui.Label(rarityChip, Rarities.Name(yarn.Rarity, Gender.Masculine), 10, RarityStyle.Ink(yarn.Rarity),
+                    2f, 0f, w - 12f, 16f), 8);
                 // Лицо: имя, под ним строка выгоды (когда бонусы открыты), внизу чип состояния.
                 var perksOpen = App.Progress.PerksOpen;
                 var name = perksOpen
-                    ? Ui.Label(front, yarn.Name, 13, Color.white, 6, 78, w - 12, 22)
-                    : Ui.Label(front, yarn.Name, 13, Color.white, 6, 80, w - 12, 34);
+                    ? Ui.Label(front, yarn.Name, 13, Color.white, 6, 90, w - 12, 22)
+                    : Ui.Label(front, yarn.Name, 13, Color.white, 6, 90, w - 12, 34);
                 name.lineSpacing = 0.85f;
                 Ui.Fit(name, perksOpen ? 9 : 10);
                 var perkOf = YarnCatalog.PerkOf(yarn.Id);
@@ -655,7 +670,7 @@ namespace KnittedPicture.Game
                 var stronger = App.Progress.StrongerThanActive(yarn.Id, powerAfter);
                 if (perksOpen)
                 {
-                    var benefit = Ui.Label(front, YarnCatalog.PerkTiny(perkOf, powerAfter), 10, stronger ? Palette.CoinSoft : Color.white, 4, 100, w - 8, 16);
+                    var benefit = Ui.Label(front, YarnCatalog.PerkTiny(perkOf, powerAfter), 10, stronger ? Palette.CoinSoft : Color.white, 4, 112, w - 8, 16);
                     Ui.Fit(benefit, 8);
                 }
                 var isNew = !App.Progress.HasYarn(yarn.Id);
@@ -665,7 +680,7 @@ namespace KnittedPicture.Game
                     : golden ? L.F("+{0} {1}", YarnCatalog.DuplicateCoins(yarn.Rarity), YarnCatalog.CoinsWord(YarnCatalog.DuplicateCoins(yarn.Rarity)))
                     : L.F("золото {0}/{1}", App.Progress.GoldProgress(yarn.Id) + 1, YarnCatalog.GoldenAfter);
                 var chip = Ui.Box(front, "State", 11, isNew ? Palette.DangerSoft : levelUp ? MenuStyle.Surface : Palette.CoinSoft).rectTransform;
-                Ui.PlaceCenter(chip, w / 2f, 130, w - 16, 22);
+                Ui.PlaceCenter(chip, w / 2f, 139, w - 16, 22);
                 Ui.Fit(Ui.Label(chip, chipText, 12, isNew ? Palette.Danger : levelUp ? MenuStyle.Accent : Palette.CoinInk, 0, 0, w - 16, 22), 9);
 
                 // Значок бонуса в углу: сразу видно, чем поможет моток (когда бонусы уже открыты).
@@ -740,7 +755,8 @@ namespace KnittedPicture.Game
             var level = App.Progress.YarnLevel(yarn.Id);
             var chip = AddTrayChip(c => YarnView.Create(c, yarn, 22, 20, 28, true),
                 duplicate ? "+" + granted!.Value.DuplicateCoins : levelUp ? L.F("ур. {0}", level)
-                    : goldStep > 0 ? $"{goldStep}/{YarnCatalog.GoldenAfter}" : yarn.Name);
+                    : goldStep > 0 ? $"{goldStep}/{YarnCatalog.GoldenAfter}" : yarn.Name,
+                wideLabel: !duplicate && !levelUp && goldStep == 0);
             ClearCards(yarnChoice, Ui.WorldCenter(chip));
 
             _stepTitle.text = L.T("Всё в корзинке");
@@ -754,7 +770,12 @@ namespace KnittedPicture.Game
                     ? L.F("«{0}» теперь уровня {1}: бонус сильнее", yarn.Name, level)
                     : L.F("Новый моток «{0}» в коллекции", yarn.Name);
             _description.rectTransform.anchoredPosition = new Vector2(24, -(CardsTop + 10f));
-            if (!Tweens.Calm) { Fx.Sparkle(_stage, Ui.WorldCenter(chip), Palette.Coin, 10, 60f); }
+            if (yarn.Rarity >= Rarity.Rare)
+            {
+                var itemCenter = chip.TransformPoint(new Vector3(chip.rect.xMin + 22f, chip.rect.yMax - 20f, 0f));
+                Fx.RewardStitches(_stage, itemCenter, Palette.CoinSoft);
+            }
+            else if (!Tweens.Calm) { Fx.Sparkle(_stage, Ui.WorldCenter(chip), Palette.Coin, 10, 60f); }
             Sfx.Play(Sound.Win, 0.5f);
             Haptics.Play(Haptic.Success);
 

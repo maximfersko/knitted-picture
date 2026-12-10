@@ -238,6 +238,7 @@ namespace KnittedPicture.Game
             _colors = level.colors.Select(c => Palette.Vivid(Palette.Hex(c))).ToArray();
             app.SetLevelBackdrop(level);
 
+            ChooseIntroStatus();
             BuildHud();
             if (_game.TimeLimit > 0)
             {
@@ -310,7 +311,7 @@ namespace KnittedPicture.Game
 
         public override void Tick(float dt)
         {
-            if (_introBannerBusy && (_scissors || _ended || _finishing || _failShown || _game.Status != GameStatus.Playing))
+            if (_introBannerBusy && (_scissors || _game.Taps > 0 || _ended || _finishing || _failShown || _game.Status != GameStatus.Playing))
             {
                 CancelIntroBanner();
             }
@@ -503,13 +504,13 @@ namespace KnittedPicture.Game
             {
                 _width = w;
                 var root = Ui.Place(Ui.Node(parent, "Booster" + type), x, y, w, 60f);
-                _face = Ui.Box(root, "BoosterFace", 12f, Palette.Surface, true);
+                _face = Ui.Box(root, "BoosterFace", 12f, MenuStyle.Paper, true);
                 Ui.Stretch(_face.rectTransform);
                 _group = root.gameObject.AddComponent<CanvasGroup>();
 
                 _icon = Ui.Image(root, "Icon", Art2.Booster(type), Color.white);
                 Ui.PlaceCenter(_icon.rectTransform, w / 2f, 15f, 28f, 28f);
-                _label = Ui.Label(root, type == BoosterType.Slot ? L.T("Место") : BoosterInfo.Name(type), 13, Palette.Ink);
+                _label = Ui.Label(root, type == BoosterType.Slot ? L.T("Место") : BoosterInfo.Name(type), 13, MenuStyle.Ink);
                 _label.resizeTextForBestFit = false;
                 if (_label.preferredWidth > w - 6f)
                 {
@@ -518,14 +519,14 @@ namespace KnittedPicture.Game
                 _label.horizontalOverflow = HorizontalWrapMode.Overflow;
                 Ui.Place(_label.rectTransform, 3f, 29f, w - 6f, 14f);
 
-                _status = Ui.Fit(Ui.Label(root, "", 11, Palette.Ink2), 9);
+                _status = Ui.Fit(Ui.Label(root, "", 11, MenuStyle.Quiet), 9);
                 _status.horizontalOverflow = HorizontalWrapMode.Overflow;
                 Ui.Place(_status.rectTransform, 4f, 44f, w - 8f, 14f);
                 _coin = Ui.Image(root, "Coin", Art2.Coin, Color.white);
                 Ui.PlaceCenter(_coin.rectTransform, w / 2f - 19f, 51f, 11f, 11f);
-                _suggestion = Ui.Outline(root, 12f, Palette.CoinShadow, 2f);
+                _suggestion = Ui.Outline(root, 12f, Palette.CoinInk, 2f);
                 _suggestion.enabled = false;
-                _selected = Ui.Outline(root, 12f, Palette.Primary, 2f);
+                _selected = Ui.Outline(root, 12f, MenuStyle.Accent, 2f);
                 _selected.enabled = false;
                 Tap = root.gameObject.AddComponent<Tap>();
             }
@@ -540,17 +541,17 @@ namespace KnittedPicture.Game
 
             public void Refresh(bool unlocked, int stock, int price, int unlockLevel, bool available, bool active, int free = 0)
             {
-                _face.color = active ? Palette.PrimarySoft : Palette.Surface;
+                _face.color = active ? MenuStyle.Surface : MenuStyle.Paper;
                 _selected.enabled = active;
                 _group.blocksRaycasts = !Dimmed;
                 _group.alpha = Dimmed ? 0.4f : 1f;
                 var bright = unlocked && (available || active);
                 _icon.color = Palette.WithAlpha(Color.white, bright ? 1f : 0.55f);
-                _label.color = bright ? Palette.Ink : Palette.Ink3;
+                _label.color = bright ? MenuStyle.Ink : MenuStyle.Quiet;
                 _coin.gameObject.SetActive(unlocked && free <= 0 && stock <= 0);
                 Ui.Place(_status.rectTransform, _coin.gameObject.activeSelf ? _width / 2f - 10f : 4f, 44f,
                     _coin.gameObject.activeSelf ? 40f : _width - 8f, 14f);
-                _status.color = free > 0 && unlocked ? Palette.PrimaryShadow : Palette.Ink2;
+                _status.color = free > 0 && unlocked ? MenuStyle.Accent : MenuStyle.Quiet;
                 _status.text = !unlocked ? L.T("ур. ") + unlockLevel
                     : free > 0 ? L.T("даром") : stock > 0 ? stock.ToString() : price.ToString();
             }

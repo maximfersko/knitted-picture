@@ -236,22 +236,35 @@ namespace KnittedPicture.Game
         /// <summary>
         /// Нарисовать заранее (в фоне) то, что открывается в первые минуты, по приоритету: значки главной и вкладок,
         /// монета, подарок, звёзды, камни редкости, выбранная рамка альбома; потом кубки, медали и остальные рамки.
+        /// Предметные PNG декодируются один раз на главном потоке, а старые растры рисуются в фоне только там,
+        /// где физического спрайта нет.
         /// </summary>
         public static void Warm(int selectedFrame = 0)
         {
+            // Декодирование листа до первого показа: иначе панель, справка или сундук декодируют PNG в кадре.
+            ItemIcons.Warm();
+
             Prefetch("house", IconRaster.House);
             Prefetch("albumBook", IconRaster.Album);
             Prefetch("gear", IconRaster.Gear);
-            Prefetch("coin2", MetaRaster.Coin);
-            Prefetch("gift2", MetaRaster.Gift);
+            if (!ItemIcons.TryGet(ItemIcon.Coin, out _)) { Prefetch("coin2", MetaRaster.Coin); }
+            if (!ItemIcons.TryGet(ItemIcon.Gift, out _)) { Prefetch("gift2", MetaRaster.Gift); }
             Prefetch("sparkle", KnitRaster.Sparkle);
-            Prefetch("levelStar", IconRaster.LevelStar);
-            Prefetch("rewardStar", () => IconRaster.RewardStar(true));
-            Prefetch("rewardStarEmpty", () => IconRaster.RewardStar(false));
-            for (var tier = 0; tier < 5; tier++)
+            if (!ItemIcons.TryGet(ItemIcon.Star, out _))
             {
-                var t = tier;
-                Prefetch("gem" + t, () => IconRaster.Gem(t));
+                Prefetch("levelStar", IconRaster.LevelStar);
+                Prefetch("rewardStar", () => IconRaster.RewardStar(true));
+            }
+
+            // Пустое гнездо звезды остаётся моно-растром по правилу состояния и нужно всегда.
+            Prefetch("rewardStarEmpty", () => IconRaster.RewardStar(false));
+            if (!ItemIcons.TryGet(ItemIcon.Gem, out _))
+            {
+                for (var tier = 0; tier < 5; tier++)
+                {
+                    var t = tier;
+                    Prefetch("gem" + t, () => IconRaster.Gem(t));
+                }
             }
 
             var selected = selectedFrame < 0 || selectedFrame >= FrameRaster.Styles ? 0 : selectedFrame;
@@ -259,13 +272,20 @@ namespace KnittedPicture.Game
             Prefetch("frame0", () => FrameRaster.Frame(0));
             Prefetch("basketBack", IconRaster.BasketBack);
             Prefetch("basketFront", IconRaster.BasketFront);
-            Prefetch("trophyGold", () => IconRaster.Trophy(true));
-            Prefetch("trophySilver", () => IconRaster.Trophy(false));
-            foreach (BadgeArt art in System.Enum.GetValues(typeof(BadgeArt)))
+            if (!ItemIcons.TryGet(ItemIcon.Trophy, out _))
             {
-                var a = art;
-                Prefetch("medal" + a + "G", () => IconRaster.Badge(a, true));
-                Prefetch("medal" + a + "S", () => IconRaster.Badge(a, false));
+                Prefetch("trophyGold", () => IconRaster.Trophy(true));
+                Prefetch("trophySilver", () => IconRaster.Trophy(false));
+            }
+
+            if (!ItemIcons.TryGet(ItemIcon.GoldMedal, out _))
+            {
+                foreach (BadgeArt art in System.Enum.GetValues(typeof(BadgeArt)))
+                {
+                    var a = art;
+                    Prefetch("medal" + a + "G", () => IconRaster.Badge(a, true));
+                    Prefetch("medal" + a + "S", () => IconRaster.Badge(a, false));
+                }
             }
 
             for (var style = 0; style < FrameRaster.Styles; style++)
@@ -323,7 +343,7 @@ namespace KnittedPicture.Game
             return texture;
         }
 
-        public static Sprite Coin => Get("coin2", MetaRaster.Coin);
+        public static Sprite Coin => ItemIcons.Get(ItemIcon.Coin, () => Get("coin2", MetaRaster.Coin));
 
         /// <summary>Рамка альбома со своим узором и формой (номер рамки = стиль), квадрат; проём — FrameRaster.Opening.</summary>
         public static Sprite Frame(int style) => Get("frame" + style, () => FrameRaster.Frame(style));
@@ -338,10 +358,12 @@ namespace KnittedPicture.Game
         public static Sprite Tag => Get("tag", KnitRaster.Tag);
 
         /// <summary>Кубок достижения: золотой (можно забрать, получено) или серебряный (в процессе).</summary>
-        public static Sprite Trophy(bool gold) => Get(gold ? "trophyGold" : "trophySilver", () => IconRaster.Trophy(gold));
+        public static Sprite Trophy(bool gold) => ItemIcons.Trophy(gold,
+            () => Get(gold ? "trophyGold" : "trophySilver", () => IconRaster.Trophy(gold)));
 
         /// <summary>Медаль достижения со своим рисунком: золотая (можно забрать, получено) или серебряная.</summary>
-        public static Sprite Medal(BadgeArt art, bool gold) => Get("medal" + art + (gold ? "G" : "S"), () => IconRaster.Badge(art, gold));
+        public static Sprite Medal(BadgeArt art, bool gold) => ItemIcons.Medal(art, gold,
+            () => Get("medal" + art + (gold ? "G" : "S"), () => IconRaster.Badge(art, gold)));
 
         /// <summary>Рисунок медали для достижения: у каждого свой, по смыслу.</summary>
         public static BadgeArt BadgeOf(KnittedPicture.Core.AchievementInfo a)
@@ -367,21 +389,23 @@ namespace KnittedPicture.Game
         public static Sprite Gem(Rarity rarity)
         {
             var tier = (int)rarity;
-            return Get("gem" + tier, () => IconRaster.Gem(tier));
+            return ItemIcons.Gem(RarityStyle.Color(rarity), () => Get("gem" + tier, () => IconRaster.Gem(tier)));
         }
 
         /// <summary>Объёмные значки нижней панели и настроек.</summary>
         public static Sprite House => Get("house", IconRaster.House);
 
-        public static Sprite AlbumBook => Get("albumBook", IconRaster.Album);
+        public static Sprite AlbumBook => ItemIcons.Get(ItemIcon.Book, () => Get("albumBook", IconRaster.Album));
 
         public static Sprite Gear => Get("gear", IconRaster.Gear);
 
         /// <summary>Звезда награды: золотая выпуклая или пустое гнездо.</summary>
-        public static Sprite RewardStar(bool earned) => Get(earned ? "rewardStar" : "rewardStarEmpty", () => IconRaster.RewardStar(earned));
+        public static Sprite RewardStar(bool earned) => earned
+            ? ItemIcons.Get(ItemIcon.Star, () => Get("rewardStar", () => IconRaster.RewardStar(true)))
+            : Get("rewardStarEmpty", () => IconRaster.RewardStar(false));
 
         /// <summary>Звезда-розетка уровня мотка (цифра — подписью поверх).</summary>
-        public static Sprite LevelStar => Get("levelStar", IconRaster.LevelStar);
+        public static Sprite LevelStar => ItemIcons.Get(ItemIcon.Star, () => Get("levelStar", IconRaster.LevelStar));
 
         /// <summary>Корзинка: задняя часть (ручка, нутро) и передняя стенка; клубки кладутся между ними.</summary>
         public static Sprite BasketBack => Get("basketBack", IconRaster.BasketBack);
@@ -404,7 +428,7 @@ namespace KnittedPicture.Game
 
         public static Sprite Sparkle => Get("sparkle", KnitRaster.Sparkle);
 
-        public static Sprite Gift => Get("gift2", MetaRaster.Gift);
+        public static Sprite Gift => ItemIcons.Get(ItemIcon.Gift, () => Get("gift2", MetaRaster.Gift));
 
         public static Sprite Hoop => Get("hoop2", MetaRaster.Hoop);
 
@@ -677,12 +701,18 @@ namespace KnittedPicture.Game
 
         public static Sprite LoomNeedle => Get("loomNeedle", LoomRaster.Needle);
 
-        public static Sprite Booster(BoosterType type) => Get("booster" + type, () => LoomRaster.Booster(type switch
+        public static Sprite Booster(BoosterType type) => ItemIcons.Get(type switch
+        {
+            BoosterType.Scissors => ItemIcon.Scissors,
+            BoosterType.Undo => ItemIcon.Undo,
+            BoosterType.Slot => ItemIcon.Slot,
+            _ => ItemIcon.Time,
+        }, () => Get("booster" + type, () => LoomRaster.Booster(type switch
         {
             BoosterType.Scissors => LoomRaster.BoosterArt.Scissors,
             BoosterType.Undo => LoomRaster.BoosterArt.Undo,
             BoosterType.Slot => LoomRaster.BoosterArt.Slot,
             _ => LoomRaster.BoosterArt.Time,
-        }));
+        })));
     }
 }

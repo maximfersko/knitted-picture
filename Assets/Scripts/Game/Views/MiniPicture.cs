@@ -132,8 +132,8 @@ namespace KnittedPicture.Game
             var pill = Ui.Card(parent, "Stars", cx - w / 2f, cy - h / 2f, w, h, h / 2f, Palette.Card, Palette.CardShadow, 1.5f);
             for (var i = 0; i < 3; i++)
             {
-                var star = Ui.Image(pill, "Star", Art.Icon(Icon.Star), i < stars ? Palette.Coin : Palette.Inactive);
-                Ui.PlaceCenter(star.rectTransform, 6f + size / 2f + i * (size + gap), h / 2f, size, size);
+                Ui.Star(pill, i < stars, i < stars ? Palette.Coin : Palette.Inactive,
+                    6f + size / 2f + i * (size + gap), h / 2f, size);
             }
         }
 
@@ -182,7 +182,7 @@ namespace KnittedPicture.Game
                         Silhouette(root, level, center, center, size * 0.54f, Palette.WithAlpha(MenuStyle.Quiet, 0.25f));
                     }
 
-                    Ui.IconImage(root, Icon.Lock, MenuStyle.Quiet, center, center, size * 0.25f);
+                    Ui.Lock(root, MenuStyle.Quiet, center, center, size * 0.25f);
                 }
                 else
                 {
@@ -202,7 +202,7 @@ namespace KnittedPicture.Game
             {
                 for (var i = 0; i < 3; i++)
                 {
-                    Ui.IconImage(root, Icon.Star, i < stars ? Palette.CoinShadow : MenuStyle.Line, center + (i - 1) * 15f, size + 8f, 12f);
+                    Ui.Star(root, i < stars, i < stars ? Palette.CoinShadow : MenuStyle.Line, center + (i - 1) * 15f, size + 8f, 12f);
                 }
             }
 
@@ -245,14 +245,14 @@ namespace KnittedPicture.Game
                 default:
                     if (level.mystery)
                     {
-                        Ui.IconImage(root, Icon.Lock, Palette.Ink3, size / 2f, size / 2f, size * 0.32f);
+                        Ui.Lock(root, Palette.Ink3, size / 2f, size / 2f, size * 0.32f);
                     }
                     else
                     {
                         Silhouette(root, level, size / 2f, size / 2f, inner, Palette.WithAlpha(Palette.Ink3, 0.32f));
                         var lockBack = Ui.Image(root, "LockBack", Art.Circle, Palette.Card);
                         Ui.PlaceCenter(lockBack.rectTransform, size - 13f, size - 13f, 20f, 20f);
-                        Ui.IconImage(root, Icon.Lock, Palette.Ink3, size - 13f, size - 13f, 12f);
+                        Ui.Lock(root, Palette.Ink3, size - 13f, size - 13f, 12f);
                     }
 
                     break;

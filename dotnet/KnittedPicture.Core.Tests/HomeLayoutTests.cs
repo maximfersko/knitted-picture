@@ -5,18 +5,23 @@ namespace KnittedPicture.Core.Tests
     public class HomeLayoutTests
     {
         [Theory]
-        [InlineData(320, 640)] [InlineData(390, 844)] [InlineData(540, 1000)]
+        [InlineData(320, 436)] [InlineData(320, 568)] [InlineData(320, 640)] [InlineData(390, 844)] [InlineData(540, 1000)]
         public void Win_reward_fits_above_continue_using_measured_height(float width, float height)
         {
-            const float cardHeight = 96f;
-            var compact = height < 760f;
-            var top = compact ? 52f : 64f;
-            var hoop = WinLayoutRaster.Hoop(width, height, cardHeight, compact, 0f);
-            var rewardBottom = WinLayoutRaster.StarsTop(top, hoop) + 48f + 40f +
-                WinLayoutRaster.HintHeight(height, cardHeight, compact, 0f) + cardHeight;
-            var continueTop = height - 24f - 44f - 6f - 70f;
-            Assert.True(rewardBottom <= continueTop - 12f + 0.001f);
-            Assert.True(hoop > 1f);
+            foreach (var status in new[] { false, true })
+            {
+                var layout = WinLayoutRaster.Result(width, height, status);
+                var rewardBottom = layout.Reward + layout.RewardH;
+                if (layout.Status >= 0f) { rewardBottom += WinLayoutRaster.StatusHeight; }
+                Assert.True(rewardBottom <= layout.Next - 12f + 0.001f);
+                Assert.True(layout.Title >= 54f);
+                Assert.True(layout.Hoop >= 100f);
+                Assert.True(layout.Hoop * 1.12f <= width - 40f + 0.001f);
+                Assert.True(layout.HoopTop - layout.Hoop * 0.12f >= layout.Title + layout.TitleH + (height < 568f ? 4f : 8f) - 0.001f);
+                Assert.True(layout.Stars >= layout.HoopTop + layout.Hoop * 1.05f);
+                Assert.True(layout.Hint >= layout.Stars + WinLayoutRaster.StarsHeight);
+                Assert.True(layout.Next + 70f <= height - 62f + 0.001f);
+            }
         }
 
         [Theory]

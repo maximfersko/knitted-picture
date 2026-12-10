@@ -123,100 +123,35 @@ namespace KnittedPicture.Game
             Time,
         }
 
-        /// <summary>Цветная иконка бустера 128×128.</summary>
+        /// <summary>Матовые предметные знаки используют общие силуэты инструментов.</summary>
         public static Raster Booster(BoosterArt art)
         {
-            const int s = 128;
-            var r = new Raster(s, s);
-            var brass = Rgba.Hex("#E2B04A");
-            var brassDark = Rgba.Hex("#A8742A");
-            var steel = Rgba.Hex("#C9CDE0");
-            var purple = Rgba.Hex("#3C78D8");
-            var wood = Rgba.Hex("#E9B977");
-            var green = Rgba.Hex("#17945F");
-            var teal = Rgba.Hex("#5CC8D8");
-            r.Paint((x, y) =>
+            var icon = art switch
             {
-                var result = Rgba.Clear;
-                void Layer(float d, Rgba c)
+                BoosterArt.Scissors => Icon.Scissors,
+                BoosterArt.Undo => Icon.Undo,
+                BoosterArt.Slot => Icon.PlusSlot,
+                BoosterArt.Time => Icon.Clock,
+                _ => throw new ArgumentOutOfRangeException(nameof(art)),
+            };
+            var brass = Rgba.Hex("#AA7D37");
+            var steel = Rgba.Hex("#536A67");
+            var sage = Rgba.Hex("#36594D");
+            var wood = Rgba.Hex("#947344");
+            return Raster.Render(32, 32, 4, (x, y) =>
+            {
+                var u = x * 0.75f;
+                var v = y * 0.75f;
+                var distance = IconRaster.UiDistance(icon, u, v) / 0.75f;
+                var color = art switch
                 {
-                    var cover = Draw.Cover(d);
-                    if (cover > 0f)
-                    {
-                        result = Rgba.Over(c.WithAlpha(cover), result);
-                    }
-                }
-
-                switch (art)
-                {
-                    case BoosterArt.Scissors:
-                    {
-                        // Лезвия крест-накрест сверху, латунные кольца-ручки снизу.
-                        var blade1 = Draw.Capsule(x, y, 54f, 60f, 34f, 112f, 5f, 2f, out _, out _);
-                        var blade2 = Draw.Capsule(x, y, 62f, 60f, 82f, 112f, 5f, 2f, out _, out _);
-                        Layer(blade1, steel.Shade(-0.15f));
-                        Layer(blade2, steel);
-                        var ring1 = MathF.Abs(Draw.Circle(x, y, 50f, 40f, 17f)) - 6f;
-                        var ring2 = MathF.Abs(Draw.Circle(x, y, 78f, 32f, 17f)) - 6f;
-                        Layer(ring1, brass.Shade(-0.1f + 0.25f * Draw.Clamp01((y - 30f) / 30f)));
-                        Layer(ring2, brass.Shade(-0.05f + 0.25f * Draw.Clamp01((y - 22f) / 30f)));
-                        Layer(Draw.Circle(x, y, 58f, 62f, 5f), brassDark);
-                        break;
-                    }
-
-                    case BoosterArt.Undo:
-                    {
-                        // Стрелка из толстой нити: дуга через верх справа налево, наконечник вниз слева.
-                        var dist = Draw.Circle(x, y, 68f, 56f, 30f);
-                        var angle = MathF.Atan2(y - 56f, x - 68f);
-                        var arc = MathF.Abs(dist) - 9f;
-                        if (angle < -0.9f || angle > MathF.PI - 0.05f)
-                        {
-                            arc = 99f;
-                        }
-
-                        var head = Draw.Triangle(x, y, 22f, 62f, 54f, 62f, 38f, 34f);
-                        var c = purple.Shade(0.05f + 0.25f * Draw.Clamp01((y - 30f) / 60f));
-                        Layer(MathF.Min(arc, head), c);
-                        var ply = MathF.Abs(MathF.Sin(angle * 9f + dist * 0.25f));
-                        if (arc < -1f && ply > 0.82f)
-                        {
-                            result = Rgba.Over(Rgba.White.WithAlpha(0.22f), result);
-                        }
-
-                        Layer(Draw.Circle(x, y, 68f + 30f * MathF.Cos(-0.9f), 56f + 30f * MathF.Sin(-0.9f), 9f), purple.Shade(-0.15f));
-                        break;
-                    }
-
-                    case BoosterArt.Slot:
-                    {
-                        // Деревянная лунка-шайба и зелёный плюс в кружке.
-                        Layer(Draw.Ellipse(x, y, 60f, 50f, 44f, 26f), wood.Shade(-0.25f));
-                        Layer(Draw.Ellipse(x, y, 60f, 58f, 44f, 26f), wood);
-                        Layer(Draw.Ellipse(x, y, 60f, 60f, 26f, 14f), wood.Shade(-0.3f));
-                        Layer(Draw.Circle(x, y, 96f, 86f, 17f), Rgba.White);
-                        Layer(Draw.Circle(x, y, 96f, 86f, 14f), green);
-                        Layer(MathF.Min(Draw.RoundBox(x, y, 96f, 86f, 8f, 2.6f, 1.3f), Draw.RoundBox(x, y, 96f, 86f, 2.6f, 8f, 1.3f)), Rgba.White);
-                        break;
-                    }
-
-                    default:
-                    {
-                        // Карманные часы на бирюзовой подставке.
-                        Layer(Draw.Ellipse(x, y, 64f, 22f, 40f, 9f), teal.Shade(-0.1f));
-                        Layer(Draw.RoundBox(x, y, 64f, 104f, 9f, 6f, 3f), brassDark);
-                        Layer(Draw.Circle(x, y, 64f, 60f, 36f), brass.Shade(-0.1f + 0.2f * Draw.Clamp01((y - 30f) / 60f)));
-                        Layer(Draw.Circle(x, y, 64f, 60f, 28f), Rgba.Hex("#FFF8EA"));
-                        Layer(Draw.Segment(x, y, 64f, 60f, 64f, 80f) - 2.6f, Rgba.Hex("#1E2732"));
-                        Layer(Draw.Segment(x, y, 64f, 60f, 78f, 54f) - 2.6f, Rgba.Hex("#1E2732"));
-                        Layer(Draw.Circle(x, y, 64f, 60f, 3.5f), Rgba.Hex("#D7383F"));
-                        break;
-                    }
-                }
-
-                return result;
+                    BoosterArt.Scissors => v < 10f ? brass : steel,
+                    BoosterArt.Undo => sage,
+                    BoosterArt.Slot => MathF.Abs(u - 12f) < 5f && MathF.Abs(v - 12f) < 5f ? sage : wood,
+                    _ => MathF.Abs(u - 12f) < 4.5f && v < 17f ? steel : brass,
+                };
+                return color.Shade(0.035f * (v / 24f - 0.5f)).WithAlpha(Draw.Cover(distance));
             });
-            return r;
         }
     }
 }

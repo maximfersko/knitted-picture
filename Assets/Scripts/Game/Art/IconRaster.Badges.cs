@@ -46,6 +46,10 @@ namespace KnittedPicture.Game
 
     public static partial class IconRaster
     {
+        /// <summary>Центральная эмблема медали без обода и лент.</summary>
+        public static Raster BadgeCenter(BadgeArt art) => Raster.Render(64, 64, 3, (x, y) =>
+            Emblem(art, x, y, 32f, 36f, Rgba.Clear, Rgba.Hex("#FFF8EA"), EnamelOf(art)));
+
         /// <summary>
         /// Медаль достижения 64×64 (рисуется втрое крупнее): две ленты снизу, металлический обод (золото —
         /// можно забрать или получено, серебро — в процессе), выпуклая эмаль своего цвета и свой рисунок

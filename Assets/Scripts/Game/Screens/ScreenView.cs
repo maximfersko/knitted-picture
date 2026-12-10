@@ -476,7 +476,7 @@ namespace KnittedPicture.Game
         {
             var root = Ui.PlaceCenter(Ui.Node(Card, "IconBadge"), CardWidth / 2f, _cursor + size / 2f, size, size);
             Ui.Stretch(Ui.Image(root, "Back", Art.Circle, background).rectTransform);
-            Ui.IconImage(root, icon, color, size / 2f, size / 2f, size * 0.52f);
+            Ui.IconImage(root, icon, color, size / 2f, size / 2f, size * 0.52f, physical: true);
             _cursor += size + 14f;
             return root;
         }

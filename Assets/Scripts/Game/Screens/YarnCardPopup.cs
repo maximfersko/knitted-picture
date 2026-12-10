@@ -220,7 +220,7 @@ namespace KnittedPicture.Game
             }
             else
             {
-                Ui.IconImage(parent, Icon.Star, Palette.CoinShadow, cx, cy, size);
+                Ui.Star(parent, true, Palette.CoinShadow, cx, cy, size);
             }
         }
     }
@@ -232,7 +232,7 @@ namespace KnittedPicture.Game
     public sealed class YarnPerksIntroPopup : Popup
     {
         public YarnPerksIntroPopup(App app)
-            : base(app)
+            : base(app, menu: true)
         {
             var progress = app.Progress;
             var active = progress.ActiveYarn;
@@ -256,11 +256,11 @@ namespace KnittedPicture.Game
             {
                 var perk = YarnCatalog.PerkOf(active);
                 var text = AddText(L.F("«{0}»: {1}", YarnCatalog.All[active].Name, YarnCatalog.PerkText(perk, YarnCatalog.Power(active, progress.YarnLevel(active)))), 15, 1);
-                text.color = Palette.Primary;
+                text.color = MenuStyle.Accent;
             }
 
             AddText(L.T("Сменить моток можно во вкладке «Пряжа»"), 12, 1);
-            AddPrimary(L.T("Понятно")).OnClick(Close);
+            AddMenuPrimary(L.T("Понятно")).OnClick(Close);
             Finish(8);
         }
     }

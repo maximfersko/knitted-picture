@@ -163,7 +163,7 @@ namespace KnittedPicture.Game
                     {
                         ToastOnce("synergy", L.T("Клубки одного цвета рядом вяжут быстрее"));
                     }
-                    view.View.SetWaiting(!_game.IsForeign(spool) && !_game.HasWork(spool));
+                    view.View.SetWaiting(IsWaitingOnLoom(spool));
                 }
 
                 _slotOutlines[i].enabled = spool == null;
@@ -182,7 +182,7 @@ namespace KnittedPicture.Game
 
                 var group = Ui.Group(plate);
                 group.blocksRaycasts = false;
-                group.alpha = !_game.IsForeign(owner) && !_game.HasWork(owner) ? 0.5f : 1f;
+                group.alpha = IsWaitingOnLoom(owner) ? SpoolView.WaitingAlpha : 1f;
             }
 
             var free = _game.FreeSlots;
@@ -191,6 +191,9 @@ namespace KnittedPicture.Game
             _loomLabel.text = free == 1 && _slotFrames.Length > 1 ? L.T("Осталось 1 место!") : free == 0 ? L.T("Мест нет") : string.Empty;
             _loomLabel.color = free <= 1 ? Palette.Danger : Palette.Ink2;
         }
+
+        private bool IsWaitingOnLoom(Spool spool) =>
+            spool.Warmup == 0 && !_game.IsForeign(spool) && !_game.IsSurplus(spool) && !_game.HasWork(spool);
 
         /// <summary>Толстый клубок стоит в этом слоте и в соседнем справа: рисуем его одним широким клубком.</summary>
         private bool IsWide(int slot) => slot + 1 < _slotFrames.Length && _game.TailOf(slot) == slot + 1;

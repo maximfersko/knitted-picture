@@ -48,6 +48,31 @@ namespace KnittedPicture.Game
 
         private GameObject? Create(string name, YarnInfo? yarn, bool golden)
         {
+            var item = name switch
+            {
+                "Scissors" => ItemIcon.Scissors,
+                "Slot" => ItemIcon.Slot,
+                "Undo" => ItemIcon.Undo,
+                "Time" => ItemIcon.Time,
+                "Yarn" => ItemIcon.Yarn,
+                _ => ItemIcon.Coin,
+            };
+            if (ItemIcons.TryGet(item, out var sprite) && sprite != null &&
+                (yarn == null || sprite.texture.isReadable))
+            {
+                if (yarn != null)
+                {
+                    // Золото читается только смешением: у Plain второй цвет не участвует, а FBX красил _YarnB в Coin.
+                    sprite = ItemIcons.Yarn(Palette.Hex(yarn.Hex), golden ? Palette.Coin : Palette.Hex(yarn.Hex2),
+                        golden ? YarnLook.Melange : yarn.Look, () => sprite!);
+                }
+                var picture = new GameObject("Reward " + name) { layer = 29 };
+                var renderer = picture.AddComponent<SpriteRenderer>();
+                renderer.sprite = sprite;
+                var extent = Mathf.Max(sprite.bounds.size.x, sprite.bounds.size.y);
+                picture.transform.localScale = Vector3.one * (76f / Mathf.Max(extent, 0.001f));
+                return picture;
+            }
             if (_prefab == null || _base == null || _normal == null || _orm == null) { return null; }
             var wrapper = new GameObject("Reward " + name);
             wrapper.layer = 29;

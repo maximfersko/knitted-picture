@@ -207,7 +207,7 @@ namespace KnittedPicture.Game
                 // Силуэт рамки: затемнение и замок.
                 image.color = new Color(0.1f, 0.12f, 0.18f, 0.3f);
 
-                Ui.IconImage(root, Icon.Lock, Palette.Ink3, w / 2f, w / 2f, w * 0.26f);
+                Ui.Lock(root, Palette.Ink3, w / 2f, w / 2f, w * 0.26f);
             }
 
             var how = has ? frame.Name

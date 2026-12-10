@@ -60,8 +60,7 @@ namespace KnittedPicture.Game
                 for (var i = 0; i < twinkles.Length; i++)
                 {
                     var (dx, dy, size) = twinkles[i];
-                    var star = Ui.Image(Card, "Twinkle", Art.Icon(Icon.Star), Palette.Coin);
-                    Ui.PlaceCenter(star.rectTransform, CardWidth / 2f + dx, badgeCy + dy, size, size);
+                    var star = Ui.Star(Card, true, Palette.Coin, CardWidth / 2f + dx, badgeCy + dy, size);
                     var srt = star.rectTransform;
                     srt.localScale = Vector3.zero;
                     Tweens.Run(srt, 1.6f, t => srt.localScale = Vector3.one * Ease.Bump(t), null, null, 0.4f + i * 0.45f, true);
@@ -380,8 +379,8 @@ namespace KnittedPicture.Game
                 TextAnchor.MiddleLeft), 10);
             for (var i = 0; i < 3; i++)
             {
-                var star = Ui.Image(Card, "Star", Art.Icon(Icon.Star), i < stars ? Palette.Coin : Palette.Track);
-                Ui.PlaceCenter(star.rectTransform, textX + 12 + i * 27, top + 71, 22, 22);
+                Ui.Star(Card, i < stars, i < stars ? Palette.Coin : Palette.Track,
+                    textX + 12 + i * 27, top + 71, 22);
             }
 
             if (replayable)
@@ -483,7 +482,7 @@ namespace KnittedPicture.Game
 
             for (var i = 0; i < 3; i++)
             {
-                Ui.IconImage(Card, Icon.Star, i < stars ? Palette.Coin : MenuStyle.Line,
+                Ui.Star(Card, i < stars, i < stars ? Palette.Coin : MenuStyle.Line,
                     CardWidth / 2f + (i - 1) * 32f, Cursor + 14f, 25f);
             }
 
@@ -534,7 +533,7 @@ namespace KnittedPicture.Game
             Ui.Place(row, 24, Cursor, Inner, 36);
             for (var i = 0; i < count; i++)
             {
-                Ui.IconImage(row, Icon.Star, done ? Palette.Coin : Palette.Ink3, 16 + i * 13, 18, 14);
+                Ui.Star(row, done, done ? Palette.Coin : Palette.Ink3, 16 + i * 13, 18, 14);
             }
 
             var label = Ui.Fit(Ui.Label(row, text, 13, done ? Palette.Ink : Palette.Ink2, 58, 0, Inner - 58 - 44, 36, done, TextAnchor.MiddleLeft), 10);
@@ -588,7 +587,7 @@ namespace KnittedPicture.Game
             AddIcon(Icon.Info, IsMenu ? MenuStyle.Accent : Palette.Link, IsMenu ? MenuStyle.Surface : Palette.Hex("#E1EAF8"), 52);
             AddTitle(title, 19);
             AddText(text, 14, 1);
-            AddPrimary(L.T("Понятно"), 50).OnClick(Close);
+            AddMenuPrimary(L.T("Понятно"), 50).OnClick(Close);
             var mail = offerSupport ? StoreLinks.Support(app) : null;
             if (mail != null)
             {

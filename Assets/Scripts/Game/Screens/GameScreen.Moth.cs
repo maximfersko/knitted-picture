@@ -188,7 +188,7 @@ namespace KnittedPicture.Game
 
             for (var i = 0; i < _slotOutlines.Length; i++)
             {
-                _slotOutlines[i].color = danger && _game.Slots[i] == null ? TimerWarm : Palette.SlotEmpty;
+                _slotOutlines[i].color = danger && _game.Slots[i] == null ? TimerWarm : Palette.WorkshopSlot;
             }
             // Полный станок, который продолжает вязать, не означает угрозу затора.
             if (!danger || _slotFrames.Length <= 1)

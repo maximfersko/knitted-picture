@@ -156,6 +156,7 @@ namespace KnittedPicture.Game
             var rt = Node(parent, name);
             var image = rt.gameObject.AddComponent<Image>();
             image.sprite = sprite;
+            if (sprite != null && ItemIcons.IsItem(sprite)) { image.preserveAspect = true; }
             image.color = color;
             image.raycastTarget = raycast;
             return image;
@@ -421,12 +422,52 @@ namespace KnittedPicture.Game
             return label;
         }
 
-        public static Image IconImage(RectTransform parent, Icon icon, Color color, float cx, float cy, float size)
+        /// <summary>С какого размера предметный спрайт читается: меньше — остаётся моно-знак.</summary>
+        public const float PhysicalIconMin = 24f;
+
+        /// <summary>Замок в справке и окнах — только от 32 точек; на поле и в метках он моно-знак.</summary>
+        public const float PhysicalLockMin = 32f;
+
+        /// <summary>Звезда проще значка: от 22 точек форма уже читается, 20 и меньше остаются микро-знаком.</summary>
+        public const float PhysicalStarMin = 22f;
+
+        /// <summary>
+        /// Значок по перечислению. По умолчанию — моно-знак в заданном цвете, поэтому состояния, редкость
+        /// и заливка сохраняются. Объёмный предметный спрайт берётся только по явному <paramref name="physical"/>
+        /// и не мельче порога: цветной спрайт на 8–20 точках теряет детали, а тонирование съедает состояние.
+        /// </summary>
+        public static Image IconImage(RectTransform parent, Icon icon, Color color, float cx, float cy, float size,
+            bool physical = false)
         {
-            var image = Image(parent, "Icon" + icon, Art.Icon(icon), color);
+            var threshold = icon == Icon.Lock ? PhysicalLockMin : PhysicalIconMin;
+            Sprite? item = null;
+            var useItem = physical && size >= threshold && ItemIcons.TryGet(icon, out item);
+            var image = Image(parent, "Icon" + icon, useItem ? item : Art.Icon(icon),
+                useItem ? Palette.WithAlpha(Color.white, color.a) : color);
             PlaceCenter(image.rectTransform, cx, cy, size, size);
             return image;
         }
+
+        /// <summary>
+        /// Звезда состояния по единому правилу: полученная — объёмный спрайт, пустая — моно-знак.
+        /// Микро-звёзды до <see cref="PhysicalStarMin"/> точек остаются моно, иначе на них не видно формы.
+        /// </summary>
+        public static Image Star(RectTransform parent, bool earned, Color color, float cx, float cy, float size)
+        {
+            var physical = earned && size >= PhysicalStarMin;
+            var image = Image(parent, "Star", physical ? Art2.RewardStar(true) : Art.Icon(Icon.Star),
+                physical ? Palette.WithAlpha(Color.white, color.a) : color);
+            PlaceCenter(image.rectTransform, cx, cy, size, size);
+            return image;
+        }
+
+        /// <summary>
+        /// Замок закрытого состояния. Всегда моно-знак: рядом есть подложка, подпись или силуэт,
+        /// поэтому «закрыто» читается без опоры только на цвет. Объёмный замок — только явным
+        /// <see cref="IconImage"/> с physical от 32 точек в справке и окнах.
+        /// </summary>
+        public static Image Lock(RectTransform parent, Color color, float cx, float cy, float size) =>
+            IconImage(parent, Icon.Lock, color, cx, cy, size);
 
         /// <summary>Монетка: жёлтый круг с ободком.</summary>
         public static RectTransform Coin(RectTransform parent, float cx, float cy, float size)

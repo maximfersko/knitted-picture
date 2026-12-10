@@ -93,12 +93,6 @@ namespace KnittedPicture.Game
             var changed = _changed;
             changed.Clear();
             var playStitchSound = true;
-            // Один короткий импульс на рабочий шаг, не на каждую петлю; Haptics ограничивает частоту.
-            if (step.Stitches.Count > 0 || step.Completed.Count > 0)
-            {
-                Haptics.Play(Haptic.Tap);
-            }
-
             foreach (var stitch in step.Stitches)
             {
                 changed.Add(stitch.X);
@@ -164,6 +158,7 @@ namespace KnittedPicture.Game
 
             ShowRushCoins(step.Status != GameStatus.Playing);
 
+            var completionVolume = 0f;
             foreach (var done in step.Completed)
             {
                 _workingSpools.Remove(done.SpoolId);
@@ -184,7 +179,7 @@ namespace KnittedPicture.Game
                     if (done.TailSlot >= 0) { ShowReleasedSlot(done.TailSlot, done.Perfect); }
                 });
 
-                Sfx.Play(Sound.SpoolDone, done.Leftover > 0 ? 0.35f : 0.7f);
+                completionVolume = Mathf.Max(completionVolume, done.Leftover > 0 ? 0.35f : 0.7f);
                 if (done.Perfect)
                 {
                     if (_game.Mystery && _game.Status == GameStatus.Playing)
@@ -202,7 +197,11 @@ namespace KnittedPicture.Game
 
             if (step.Completed.Any(done => done.Perfect))
             {
-                Sfx.Play(Sound.Star, 0.35f);
+                Sfx.Play(Sound.Star, 0.46f);
+            }
+            else if (completionVolume > 0f)
+            {
+                Sfx.Play(Sound.SpoolDone, completionVolume);
             }
 
             if (step.Progress)
@@ -400,7 +399,7 @@ namespace KnittedPicture.Game
                 Sfx.Play(Sound.Combo, 0.9f);
                 Haptics.Play(Haptic.Medium);
                 Tweens.Punch(_loomBg, 0.06f, 0.3f);
-                Fx.LooseThreads(_fx, Ui.WorldCenter(_loomBg), RushColor, 100f);
+                Fx.RewardStitches(_fx, Ui.WorldCenter(_comboBolt.rectTransform), RushColor);
             }
             else
             {
@@ -441,7 +440,9 @@ namespace KnittedPicture.Game
                 if (shown != _comboShown)
                 {
                     _comboShown = shown;
-                    _comboText.text = rush ? L.F("Разгон ×{0}", _tempo.Combo) : L.F("Комбо ×{0}", _tempo.Combo);
+                    _comboText.text = rush
+                        ? L.F("Разгон ×{0}", _tempo.Combo)
+                        : L.F("Комбо ×{0}", _tempo.Combo) + "/" + TempoCombo.RushFrom;
                     _comboBack.color = rush ? RushColor : Palette.Link;
                     _comboBolt.enabled = rush;
                     _comboText.rectTransform.anchoredPosition = new Vector2(rush ? 24f : 10f, 0f);
@@ -460,13 +461,13 @@ namespace KnittedPicture.Game
                 // «Меньше движения»: свечение горит ровно, без пульса.
                 var pulse = Tweens.Calm ? 0.9f : 0.55f + 0.45f * Ease.Bump(Mathf.Repeat(_rushClock / 0.6f, 1f));
                 _rushGlow.color = Palette.WithAlpha(RushColor, pulse);
-                _loomBgImage.color = Color.Lerp(Palette.LoomBg, Palette.CoinSoft, 0.8f);
+                _loomBgImage.color = Color.Lerp(Palette.WorkshopLoom, Palette.CoinSoft, 0.38f);
             }
             else
             {
                 _rushClock = 0;
                 _rushGlow.color = Color.clear;
-                _loomBgImage.color = Palette.LoomBg;
+                _loomBgImage.color = Palette.WorkshopLoom;
             }
         }
 

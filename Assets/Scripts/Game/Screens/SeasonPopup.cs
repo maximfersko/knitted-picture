@@ -181,7 +181,7 @@ namespace KnittedPicture.Game
             }
             else
             {
-                Ui.IconImage(row, Icon.Lock, Palette.Ink3, w - 24f, h / 2f, 16);
+                Ui.Lock(row, Palette.Ink3, w - 24f, h / 2f, 16);
             }
         }
 

@@ -123,7 +123,7 @@ namespace KnittedPicture.Game
                 Ui.PlaceCenter(cloth.rectTransform, width / 2f, centerY, picture * 0.81f, picture * 0.81f);
                 var hoop = Ui.Image(cell, "Hoop", Art2.Hoop, Palette.WithAlpha(Color.white, 0.38f));
                 Ui.PlaceCenter(hoop.rectTransform, width / 2f, centerY - picture * 0.032f, picture, picture * 400f / 384f);
-                Ui.IconImage(cell, Icon.Lock, MenuStyle.Quiet, width / 2f, centerY, picture * 0.25f);
+                Ui.Lock(cell, MenuStyle.Quiet, width / 2f, centerY, picture * 0.25f);
             }
 
             var title = !available ? L.F("Ур. {0}", id)

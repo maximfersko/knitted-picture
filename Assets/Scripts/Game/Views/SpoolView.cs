@@ -33,11 +33,15 @@ namespace KnittedPicture.Game
         private int _iceStart;
         private readonly Image _iceDot;
         private System.Func<Sprite>? _plain;
+        private bool _fieldArtEligible;
+        private bool _fabric;
         private Color _tint;
+        private int _initialLoops = 1;
         private readonly RectTransform _double;
         private readonly RectTransform _surplus;
         private readonly RectTransform _foreign;
         private readonly RectTransform _synergy;
+        private RectTransform? _waiting;
         private readonly CanvasGroup _group;
         public int ShownIce { get; private set; }
 
@@ -78,7 +82,7 @@ namespace KnittedPicture.Game
 
             _lock = Ui.PlaceCenter(Ui.Node(root, "Lock"), size / 2f, size / 2f, size * 0.62f, size * 0.62f);
             Ui.Stretch(Ui.Image(_lock, "Back", Art.Circle, Palette.WithAlpha(Palette.Ink, 0.8f)).rectTransform);
-            Ui.IconImage(_lock, Icon.Lock, Color.white, size * 0.31f, size * 0.31f, size * 0.38f);
+            Ui.Lock(_lock, Color.white, size * 0.31f, size * 0.31f, size * 0.38f);
 
             _ice = Ui.PlaceCenter(Ui.Node(root, "Ice"), size / 2f, size / 2f, size * 1.04f, size * 1.04f);
             _ice.gameObject.SetActive(false);
@@ -167,13 +171,15 @@ namespace KnittedPicture.Game
         /// </summary>
         public void Bind(Spool spool, Color color, bool front, bool surplus = false, bool foreign = false)
         {
+            _initialLoops = Mathf.Max(1, spool.Loops);
             var visible = spool.IsColorVisible;
             var rainbow = spool.Rainbow;
             var thick = spool.Thick;
 
             // Спрайт берём заново, а не храним: невидимые клубки Art2.Trim может выгрузить.
             _plain = () => !visible ? Art2.Ball(Palette.Hidden) : rainbow ? Art2.RainbowBall : Art2.Ball(color, false, thick);
-            _ball.sprite = _plain();
+            _fieldArtEligible = visible && !rainbow && !thick && !foreign;
+            _fabric = foreign;
             _ball.color = Color.white;
             _ball.rectTransform.localScale = Vector3.one;
             _tint = color;
@@ -184,6 +190,7 @@ namespace KnittedPicture.Game
             _thickRing.color = visible && !spool.Rainbow ? Color.Lerp(color, Palette.Ink, 0.25f) : Palette.Ink3;
 
             SetIce(spool.Ice);
+            ApplyBallArt();
             _ice.gameObject.SetActive(spool.Ice > 0);
             _iceDot.color = visible ? color : Palette.Hidden;
             _surplus.gameObject.SetActive(surplus && visible);
@@ -203,6 +210,7 @@ namespace KnittedPicture.Game
             _linkRing.color = Palette.WithAlpha(Palette.LinkPair(spool.Link), 0.48f);
 
             _group.alpha = front ? surplus ? 0.75f : 1f : 0.5f;
+            if (_waiting != null) { _waiting.gameObject.SetActive(false); }
         }
 
         /// <summary>Оба партнёра и два свободных места определяют яркость кольца связки.</summary>
@@ -230,6 +238,7 @@ namespace KnittedPicture.Game
                 _iceStart = Mathf.Max(_iceStart, ice);
             }
             ShownIce = ice;
+            ApplyBallArt();
             var stage = _iceStart > 0 ? Mathf.Clamp(Mathf.FloorToInt(3f * (_iceStart - ice) / _iceStart), 0, 3) : 0;
             _iceCracks.sprite = Art2.Ice(stage);
             _ice.gameObject.SetActive(ice > 0);
@@ -251,7 +260,32 @@ namespace KnittedPicture.Game
         /// <summary>Чужая пряжа на поле: тесьма цвета ткани; значок часов появляется только на станке.</summary>
         public void SetFabric(bool fabric)
         {
-            _ball.sprite = fabric ? Art2.CanvasBall(Palette.Fabric(_tint)) : _plain?.Invoke() ?? _ball.sprite;
+            _fabric = fabric;
+            ApplyBallArt();
+        }
+
+        /// <summary>Меняет только изображение и его рамку; масштаб расхода и зона нажатия сохраняются.</summary>
+        private void ApplyBallArt()
+        {
+            if (_plain == null) { return; }
+            Sprite? sprite = null;
+            var rendered = !_fabric && _fieldArtEligible && ShownIce == 0 && FieldYarnArt.TryGet(_tint, out sprite);
+            if (rendered)
+            {
+                _ball.sprite = sprite;
+                var art = Size / FieldYarnArt.BodyFill;
+                Ui.PlaceCenter(_ball.rectTransform, Size * 0.52f,
+                    Size * 0.52f + (0.5f - FieldYarnArt.BodyCenterY) * art, art, art);
+            }
+            else
+            {
+                _ball.sprite = _fabric ? Art2.CanvasBall(Palette.Fabric(_tint)) : _plain();
+                var art = Size / Art2.BallFill;
+                var shift = art / BallRaster.Size;
+                Ui.PlaceCenter(_ball.rectTransform, Size * 0.52f - (BallRaster.Cx - BallRaster.Size / 2f) * shift,
+                    Size * 0.52f + (BallRaster.Cy - BallRaster.Size / 2f) * shift, art, art);
+            }
+            _ball.color = Color.white;
         }
 
         /// <summary>Метку «×2» на станке не показываем: там толстый клубок и так стоит на двух местах.</summary>
@@ -261,14 +295,36 @@ namespace KnittedPicture.Game
         }
 
         /// <summary>Клубок на станке ждёт: его цвета сейчас нет на фронте (или фронт держит натяжение). Бледнее, чтобы было видно, что он не вяжет.</summary>
+        internal const float WaitingAlpha = 0.72f;
+
         public void SetWaiting(bool waiting)
         {
-            _group.alpha = waiting ? 0.5f : 1f;
+            _group.alpha = waiting ? WaitingAlpha : 1f;
+            if (waiting && _waiting == null)
+            {
+                var size = Mathf.Clamp(Size * 0.34f, 14f, 20f);
+                var badge = Ui.Image(Root, "Waiting", Art.Circle, Palette.Surface);
+                _waiting = Ui.PlaceCenter(badge.rectTransform, size / 2f, Size - size / 2f, size, size);
+                Ui.IconImage(_waiting, Icon.Clock, Palette.Ink, size / 2f, size / 2f, size * 0.7f);
+            }
+
+            if (_waiting != null && _waiting.gameObject.activeSelf != waiting)
+            {
+                _waiting.gameObject.SetActive(waiting);
+            }
         }
 
         public void SetLoops(int loops)
         {
             _badgeText.text = loops.ToString();
+            SetConsumption(loops);
+        }
+
+        private void SetConsumption(int loops)
+        {
+            var remaining = Mathf.Clamp01((float)loops / _initialLoops);
+            _ball.rectTransform.localScale = Vector3.one *
+                (ShownIce > 0 ? 1f : Mathf.Lerp(0.82f, 1f, Mathf.Sqrt(remaining)));
         }
 
         /// <summary>На станке: обратный отсчёт распускания или дополнительная петля за соседство.</summary>
@@ -276,8 +332,15 @@ namespace KnittedPicture.Game
         {
             _badgeText.text = (foreign ? LoomGame.ForeignLifetime - spool.UnravelSteps : spool.Loops).ToString();
             _synergy.gameObject.SetActive(synergy);
-            _ball.rectTransform.localScale = Vector3.one * (foreign ? Mathf.Lerp(1f, 0.42f,
-                Mathf.Clamp01((float)spool.UnravelSteps / LoomGame.ForeignLifetime)) : 1f);
+            if (foreign)
+            {
+                _ball.rectTransform.localScale = Vector3.one * Mathf.Lerp(1f, 0.42f,
+                    Mathf.Clamp01((float)spool.UnravelSteps / LoomGame.ForeignLifetime));
+            }
+            else
+            {
+                SetConsumption(spool.Loops);
+            }
         }
 
         /// <summary>Редкий цветной блик на радуге проходит по волокнам; остальные клубки остаются неподвижны.</summary>

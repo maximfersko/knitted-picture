@@ -21,9 +21,12 @@ namespace KnittedPicture.Game
             var main = Palette.Hex(yarn.Hex);
             var second = Palette.Hex(yarn.Hex2);
             var rainbow = yarn.Look == YarnLook.Rainbow;
-            var sprite = rainbow ? Art2.YarnBallRainbow
+            var original = rainbow ? Art2.YarnBallRainbow
                 : yarn.Look == YarnLook.Melange ? Art2.YarnBallMelange(main, second)
                 : Art2.YarnBall(main);
+            var sprite = CollectionYarnArt.TryGet(yarn.Id, out var rendered) && rendered != null
+                ? rendered
+                : ItemIcons.Yarn(main, second, yarn.Look, () => original);
             Ui.Stretch(Ui.Image(root, "Ball", sprite, Color.white).rectTransform);
             if (App.Instance != null && App.Instance.Progress.IsGolden(yarn.Id))
             {

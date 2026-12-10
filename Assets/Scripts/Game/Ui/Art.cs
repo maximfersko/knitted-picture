@@ -6,42 +6,6 @@ using UnityEngine;
 
 namespace KnittedPicture.Game
 {
-    public enum Icon
-    {
-        Pause,
-        Scissors,
-        Undo,
-        PlusSlot,
-        Lock,
-        Key,
-        Video,
-        Home,
-        Restart,
-        SoundOn,
-        SoundOff,
-        Album,
-        Back,
-        Close,
-        Moth,
-        Knot,
-        Link,
-        Clock,
-        Check,
-        Settings,
-        Star,
-        Hand,
-        Snowflake,
-        Bolt,
-        Gift,
-        Chest,
-        Trophy,
-        Info,
-        Vibrate,
-        Bell,
-        Music,
-        Play,
-    }
-
     /// <summary>
     /// Вся графика игры рисуется кодом при запуске: скруглённые плашки, клубки,
     /// вязаные петли и иконки. Внешних картинок проект не требует.
@@ -131,7 +95,7 @@ namespace KnittedPicture.Game
 
         public static Sprite MenuIcon(MenuGlyph glyph) => Art2.Get("menuIcon" + glyph, () => IconRaster.Menu(glyph));
 
-        public static Sprite Icon(Icon icon) => Cached("icon" + icon, () => BuildIcon(icon));
+        public static Sprite Icon(Icon icon) => Art2.Get("uiIcon" + icon, () => IconRaster.Ui(icon));
 
         /// <summary>Мягкое круглое свечение: к краю плавно сходит на нет.</summary>
         public static Sprite Glow => Cached("glow", () => Round(256, (d, r) =>
@@ -1160,135 +1124,5 @@ namespace KnittedPicture.Game
             return Mathf.Sqrt(ex * ex + ey * ey);
         }
 
-        private static Sprite BuildIcon(Icon icon)
-        {
-            var p = new Painter();
-            switch (icon)
-            {
-                case KnittedPicture.Game.Icon.Pause:
-                    p.Stroke(2.8f).Line(9, 6, 9, 18).Line(15, 6, 15, 18);
-                    break;
-                case KnittedPicture.Game.Icon.Scissors:
-                    p.Circle(6, 6, 3).Circle(6, 18, 3).Line(20, 4, 8.1f, 15.9f).Line(14.5f, 14.5f, 20, 20).Line(8.1f, 8.1f, 12, 12);
-                    break;
-                case KnittedPicture.Game.Icon.Undo:
-                    p.Line(9, 14, 4, 9).Line(4, 9, 9, 4).Line(4, 9, 14.5f, 9).Arc(14.5f, 14.5f, 5.5f, -90, 90).Line(14.5f, 20, 11, 20);
-                    break;
-                case KnittedPicture.Game.Icon.PlusSlot:
-                    p.Box(12, 12, 9, 9, 4.5f, false).Line(12, 8, 12, 16).Line(8, 12, 16, 12);
-                    break;
-                case KnittedPicture.Game.Icon.Lock:
-                    p.Box(12, 16, 7, 5.5f, 2.5f, true).Line(8, 11, 8, 8).Arc(12, 8, 4, 180, 360).Line(16, 8, 16, 11);
-                    break;
-                case KnittedPicture.Game.Icon.Key:
-                    p.Circle(7.5f, 16.5f, 4).Line(10.5f, 13.5f, 20, 4).Line(16.5f, 7.5f, 19.5f, 10.5f).Line(14, 10, 16, 12);
-                    break;
-                case KnittedPicture.Game.Icon.Video:
-                    p.Box(12, 12, 9, 7, 3.5f, false).Triangle(10, 9, 15.5f, 12, 10, 15);
-                    break;
-                case KnittedPicture.Game.Icon.Home:
-                    // Домик: крыша, стены и дверь.
-                    p.Stroke(2.4f).Line(3, 11.5f, 12, 3.5f).Line(12, 3.5f, 21, 11.5f)
-                        .Box(12, 15, 6.5f, 5.5f, 1.6f, false).Box(12, 18, 1.7f, 2.8f, 0.8f, true);
-                    break;
-                case KnittedPicture.Game.Icon.Restart:
-                    // Круговая стрелка по часовой: дуга и залитый наконечник сверху.
-                    p.Stroke(2.5f).Arc(12, 12.5f, 7, 0, 262).Triangle(16.4f, 5.5f, 11, 1.8f, 11, 9.2f);
-                    break;
-                case KnittedPicture.Game.Icon.SoundOn:
-                    p.Box(5.5f, 12, 2.5f, 3, 1, true).Triangle(5, 12, 12.5f, 5, 12.5f, 19).Arc(13, 12, 4, -45, 45).Arc(13, 12, 7.5f, -45, 45);
-                    break;
-                case KnittedPicture.Game.Icon.SoundOff:
-                    p.Box(5.5f, 12, 2.5f, 3, 1, true).Triangle(5, 12, 12.5f, 5, 12.5f, 19).Line(16, 9, 21, 15).Line(21, 9, 16, 15);
-                    break;
-                case KnittedPicture.Game.Icon.Album:
-                    p.Box(7.5f, 7.5f, 3.5f, 3.5f, 1.5f, false).Box(16.5f, 7.5f, 3.5f, 3.5f, 1.5f, false)
-                        .Box(7.5f, 16.5f, 3.5f, 3.5f, 1.5f, false).Box(16.5f, 16.5f, 3.5f, 3.5f, 1.5f, false);
-                    break;
-                case KnittedPicture.Game.Icon.Back:
-                    p.Stroke(2.6f).Line(15, 5, 8, 12).Line(8, 12, 15, 19);
-                    break;
-                case KnittedPicture.Game.Icon.Close:
-                    p.Stroke(2.6f).Line(6, 6, 18, 18).Line(18, 6, 6, 18);
-                    break;
-                case KnittedPicture.Game.Icon.Moth:
-                    p.Disc(7, 12, 4.8f).Disc(17, 12, 4.8f).Disc(8.5f, 17, 3).Disc(15.5f, 17, 3).Disc(12, 13, 2.4f).Disc(12, 8.5f, 2)
-                        .Stroke(1.4f).Line(11, 7, 9, 3).Line(13, 7, 15, 3);
-                    break;
-                case KnittedPicture.Game.Icon.Knot:
-                    p.Triangle(12, 12, 3.5f, 6.5f, 3.5f, 17.5f).Triangle(12, 12, 20.5f, 6.5f, 20.5f, 17.5f).Disc(12, 12, 3);
-                    break;
-                case KnittedPicture.Game.Icon.Link:
-                    p.Stroke(2.6f).Circle(8.5f, 12, 4.5f).Circle(15.5f, 12, 4.5f);
-                    break;
-                case KnittedPicture.Game.Icon.Clock:
-                    p.Circle(12, 12, 9).Line(12, 7, 12, 12).Line(12, 12, 15.5f, 14);
-                    break;
-                case KnittedPicture.Game.Icon.Check:
-                    p.Stroke(3f).Line(5, 12.5f, 10, 17.5f).Line(10, 17.5f, 19, 7);
-                    break;
-                case KnittedPicture.Game.Icon.Settings:
-                    p.Line(20, 7, 11, 7).Line(13, 17, 4, 17).Circle(17, 17, 3).Circle(7, 7, 3);
-                    break;
-                case KnittedPicture.Game.Icon.Hand:
-                    // Указательный палец вверх и ладонь.
-                    p.Stroke(4.2f).Line(10, 4, 10, 14).Stroke(3.6f).Line(13.6f, 11, 13.6f, 14.5f).Line(16.8f, 12, 16.8f, 15)
-                        .Box(13.4f, 17.4f, 5.6f, 4.6f, 3f, true).Stroke(3.4f).Line(5.6f, 13.6f, 8, 17.5f);
-                    break;
-                case KnittedPicture.Game.Icon.Snowflake:
-                    p.Stroke(2.2f).Line(12, 3, 12, 21).Line(4.2f, 7.5f, 19.8f, 16.5f).Line(4.2f, 16.5f, 19.8f, 7.5f)
-                        .Stroke(1.8f).Line(9.5f, 4.5f, 12, 7).Line(14.5f, 4.5f, 12, 7).Line(9.5f, 19.5f, 12, 17).Line(14.5f, 19.5f, 12, 17);
-                    break;
-                case KnittedPicture.Game.Icon.Info:
-                    p.Stroke(2.4f).Circle(12, 12, 9).Disc(12, 7.6f, 1.6f).Stroke(2.6f).Line(12, 11, 12, 16.8f);
-                    break;
-                case KnittedPicture.Game.Icon.Vibrate:
-                    // Телефон и черточки дрожи по бокам.
-                    p.Box(12, 12, 4.5f, 8, 1.8f, false).Line(10.5f, 16.8f, 13.5f, 16.8f)
-                        .Line(3.5f, 9, 3.5f, 15).Line(20.5f, 9, 20.5f, 15);
-                    break;
-                case KnittedPicture.Game.Icon.Bell:
-                    // Колокольчик: купол, юбка, язычок.
-                    p.Arc(12, 11, 6, 180, 360).Line(6, 11, 6, 16).Line(18, 11, 18, 16).Line(4, 17, 20, 17)
-                        .Line(12, 3, 12, 5).Disc(12, 20, 1.8f);
-                    break;
-                case KnittedPicture.Game.Icon.Music:
-                    // Две ноты под общей планкой: две головки, две палочки и перекладина.
-                    p.Disc(7.3f, 17.6f, 3.1f).Disc(16.3f, 15.8f, 3.1f).Stroke(2.4f).Line(10.1f, 17, 10.1f, 5.4f).Line(19.1f, 15.2f, 19.1f, 3.8f)
-                        .Stroke(3.2f).Line(10.1f, 5.6f, 19.1f, 4.2f);
-                    break;
-                case KnittedPicture.Game.Icon.Play:
-                    // Треугольник «воспроизвести»: центр масс чуть правее центра значка, глаз видит его по центру.
-                    p.Triangle(9, 6, 18.5f, 12, 9, 18);
-                    break;
-                case KnittedPicture.Game.Icon.Gift:
-                    p.Box(12, 15.5f, 7.5f, 5.5f, 1.5f, false).Box(12, 9.5f, 9, 2.5f, 1.2f, false).Line(12, 7, 12, 21)
-                        .Circle(9, 5, 2.2f).Circle(15, 5, 2.2f);
-                    break;
-                case KnittedPicture.Game.Icon.Chest:
-                    p.Box(12, 15, 8.5f, 5.5f, 2, false).Arc(12, 10, 8.5f, 180, 360).Line(3.5f, 10, 20.5f, 10).Box(12, 13, 1.8f, 2.2f, 0.8f, true);
-                    break;
-                case KnittedPicture.Game.Icon.Trophy:
-                    p.Line(6, 5, 18, 5).Arc(12, 5, 6, 0, 180).Arc(6, 8, 2.6f, 90, 270).Arc(18, 8, 2.6f, -90, 90)
-                        .Line(12, 11, 12, 17).Line(8, 19, 16, 19);
-                    break;
-                case KnittedPicture.Game.Icon.Bolt:
-                    p.Triangle(14, 2, 5, 13.5f, 12.5f, 13.5f).Triangle(10, 22, 19, 10.5f, 11.5f, 10.5f);
-                    break;
-                case KnittedPicture.Game.Icon.Star:
-                    for (var i = 0; i < 10; i++)
-                    {
-                        var a0 = (-90f + i * 36f) * Mathf.Deg2Rad;
-                        var a1 = (-90f + (i + 1) * 36f) * Mathf.Deg2Rad;
-                        var r0 = i % 2 == 0 ? 10.5f : 4.6f;
-                        var r1 = i % 2 == 0 ? 4.6f : 10.5f;
-                        p.Triangle(12, 12.6f, 12 + r0 * Mathf.Cos(a0), 12.6f + r0 * Mathf.Sin(a0), 12 + r1 * Mathf.Cos(a1), 12.6f + r1 * Mathf.Sin(a1));
-                    }
-
-                    break;
-            }
-
-            return p.ToSprite();
-        }
     }
 }

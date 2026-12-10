@@ -22,6 +22,27 @@ namespace KnittedPicture.Game
         private const int TailLength = 5;
         private const float TailLag = 0.06f;
 
+        /// <summary>Короткая дуга стежков возле полученного предмета.</summary>
+        public static void RewardStitches(RectTransform layer, Vector3 center, Color color)
+        {
+            if (Tweens.Calm) { return; }
+            var unit = Unit(layer);
+            const int count = 6;
+            for (var i = 0; i < count; i++)
+            {
+                var angle = (35f + i * 26f) * Mathf.Deg2Rad;
+                var direction = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0f);
+                var stitch = Dot(layer, Palette.WithAlpha(color, 0f), 1f, Art.PlainCell);
+                stitch.rectTransform.sizeDelta = new Vector2(5f, 1.6f);
+                stitch.rectTransform.localRotation = Quaternion.Euler(0f, 0f, angle * Mathf.Rad2Deg + 65f);
+                Tweens.Run(stitch, 0.32f, t =>
+                {
+                    stitch.rectTransform.position = center + direction * ((16f + 3f * Ease.OutCubic(t)) * unit);
+                    stitch.color = Palette.WithAlpha(color, 0.8f * Mathf.Sin(t * Mathf.PI));
+                }, null, () => Release(stitch), i * 0.025f);
+            }
+        }
+
         /// <summary>Чередуем сторону дуги: соседние нитки расходятся веером, а не летят одна в одну.</summary>
         private static int _side = 1;
 
@@ -129,29 +150,38 @@ namespace KnittedPicture.Game
             var control = (from + to) * 0.5f + Vector3.up * (16f * unit);
             var head = Dot(layer, color, size);
             head.rectTransform.position = from;
-            var thread = first ? Dot(layer, Palette.WithAlpha(color, 0.58f), size) : null;
-            if (thread != null)
+            // A few pooled spans keep the yarn attached to its source as the loop travels.
+            var thread = first ? new Image[4] : Array.Empty<Image>();
+            for (var i = 0; i < thread.Length; i++)
             {
-                thread.rectTransform.position = from;
-                thread.rectTransform.sizeDelta = Vector2.zero;
+                thread[i] = Dot(layer, Palette.WithAlpha(color, 0.64f), 1f, Art.PlainCell);
+                thread[i].rectTransform.sizeDelta = Vector2.zero;
             }
+            head.rectTransform.SetAsLastSibling();
             Tweens.Run(head, duration, t =>
             {
                 var point = StitchPoint(from, control, to, t);
                 head.rectTransform.position = point;
                 head.rectTransform.localScale = Vector3.one * Mathf.Lerp(1f, 0.55f, t);
-                if (thread != null)
+                var sag = 18f * unit * Mathf.Sin(t * Mathf.PI) * (1f - t);
+                var previous = from;
+                for (var i = 0; i < thread.Length; i++)
                 {
-                    var back = StitchPoint(from, control, to, Mathf.Max(0f, t - 0.27f));
-                    var direction = point - back;
-                    thread.rectTransform.position = (point + back) * 0.5f;
-                    thread.rectTransform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg);
-                    thread.rectTransform.sizeDelta = new Vector2(direction.magnitude / unit, 2.5f * (1f - 0.4f * t));
+                    var fraction = (i + 1f) / thread.Length;
+                    var next = Vector3.Lerp(from, point, fraction) -
+                        Vector3.up * (4f * fraction * (1f - fraction) * sag);
+                    var direction = next - previous;
+                    var span = thread[i];
+                    span.rectTransform.position = (previous + next) * 0.5f;
+                    span.rectTransform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg);
+                    span.rectTransform.sizeDelta = new Vector2(direction.magnitude / unit, 1.7f);
+                    span.color = Palette.WithAlpha(color, 0.64f * (1f - Mathf.Clamp01((t - 0.72f) / 0.28f)));
+                    previous = next;
                 }
             }, Ease.OutCubic, () =>
             {
                 Release(head);
-                if (thread != null) { Release(thread); }
+                foreach (var span in thread) { Release(span); }
                 if (first) { Ripple(layer, to, color, size); }
                 arrived();
             });
