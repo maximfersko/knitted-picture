@@ -180,7 +180,7 @@ namespace KnittedPicture.Game
 
             var playWidth = W - 2f * Margin;
             var patternReady = progress.PatternOpen && !progress.PatternDone(App.Today);
-            var playText = !overview ? completed ? L.T("Перевязать") : L.T("Продолжить")
+            var playText = !overview ? completed ? L.T("Перевязать") : L.T("Играть")
                 : reviewLevel > 0 ? L.T("Перевязать на три звезды") : patternReady ? L.T("Узор дня") : L.T("Открыть альбом");
             var button = Ui.Card(_workBlock, "WorkshopPlay", Margin, positions.Play, playWidth,
                 HomeLayoutRaster.PlayHeight, 21f, MenuStyle.Accent, MenuStyle.AccentShadow, 2f, true);
